@@ -13,7 +13,9 @@ The goal of this project is to provide a fast, usable, and nostalgic text-mode g
 • RAM: 16 MB or higher<br>
 • Storage: 50 MB free hard disk space (approx. 32 MB installed)<br>
 • Boot media: Bootable CD-ROM drive or 1.44 MB 3.5" Floppy Drive<br>
-• Peripheals: VGA-compatible graphics card, PS/2, USB, or Serial COM1/COM2 mouse
+• Peripheals: VGA-compatible graphics card, PS/2, or Serial COM1/COM2 mouse
+
+Note: Hamster Linux does not support USB
 
 <img width="704" height="382" alt="Zrzut ekranu_20261210_193459" src="https://github.com/user-attachments/assets/8b0fa029-b91e-4fe6-9285-bb261f8d451a" />
 Hamster Linux login screen
@@ -26,7 +28,7 @@ Hamster Linux desktop with nano and htop opened
 
 • Desktop & Window Manager:
 	• Twin – Text-mode windowing environment with full mouse support, overlapping windows, and a custom Hamster Linux application menu.<br>
-	• GPM – Console and desktop mouse server supporting PS/2, USB, and legacy Serial mice.
+	• GPM – Console and desktop mouse server supporting PS/2 and legacy Serial mice.
 	
 • System Utilities & Applications:
 	• Midnight Commander (mc) – Dual-pane visual file manager.<br>
@@ -46,7 +48,7 @@ Hamster Linux desktop with nano and htop opened
 
 Pre-built images are available in the Releases section:
 
-• hamster-linux-1.0-i486.iso – Bootable Live CD / USB image with automatic installer.<br>
+• hamster-linux-1.0-i486.iso – Bootable Live CD image with automatic installer.<br>
 • hamster-linux-1.0-floppies.zip – 1.44 MB floppy disk image set for machines without a CD-ROM drive.
 
 Running in QEMU (Example)
