@@ -25,12 +25,10 @@ Hamster Linux desktop with nano and htop opened
 # INCLUDED PACKAGES & FEATURES
 
 • Desktop & Window Manager:
-
 	• Twin – Text-mode windowing environment with full mouse support, overlapping windows, and a custom Hamster Linux application menu.<br>
 	• GPM – Console and desktop mouse server supporting PS/2, USB, and legacy Serial mice.
 	
 • System Utilities & Applications:
-
 	• Midnight Commander (mc) – Dual-pane visual file manager.<br>
 	• GNU Nano (nano) – Simple and lightweight text editor.<br>
 	• Lynx (lynx) – Text-based web browser.<br>
@@ -38,7 +36,6 @@ Hamster Linux desktop with nano and htop opened
 	• Neofetch – System information display tool.
 	
 • Core System & Installer:
-
 	• Custom TUI Login Manager (hamster-login) – Built-in login screen with multi-user support (root and standard user accounts).<br>
 	• Step-by-Step Setup Wizard (hamster-install) – Guided TUI installer featuring automatic ext2 + swap partitioning, network setup (DHCP / Static IP / Offline),<br>
 	legacy ISA driver selection (NE2000, 3Com 3C509), user creation, and EXTLINUX / GRUB2 bootloader installation.
