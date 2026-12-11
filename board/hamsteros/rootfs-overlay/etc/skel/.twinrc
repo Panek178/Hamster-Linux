@@ -1,0 +1,22 @@
+Read "/usr/lib/twin/system.twinrc"
+
+AddToMenu " Hamster Linux " (
+    "Terminal"              ExecTty "/bin/sh"
+    "Files (mc)"            ExecTty "/usr/local/bin/hamster-mc"
+    "Editor (nano)"         ExecTty "/usr/bin/nano"
+    "Web (Lynx)"            ExecTty "/usr/local/bin/hamster-web"
+    "Monitor (htop)"        ExecTty "/usr/bin/htop"
+    "System Info"           ExecTty "/usr/local/bin/hamster-info"
+    ""                      Nop
+    "Create User"           ExecTty "/usr/local/bin/hamster-adduser"
+    ""                      Nop
+    "Restart in Text Mode"  Exec "/usr/local/bin/hamster-textmode"
+    "Log Out"               Quit
+    "Shutdown"              Exec "/sbin/poweroff"
+)
+
+Mouse H3 R Interactive Menu
+
+AddToFunc Init (
+    ExecTty "/usr/local/bin/hamster-welcome";
+)

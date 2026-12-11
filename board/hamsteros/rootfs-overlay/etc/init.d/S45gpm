@@ -1,0 +1,9 @@
+#!/bin/sh
+case "$1" in
+  start)
+    gpm -m /dev/input/mice -t imps2
+    ;;
+  stop)
+    killall gpm 2>/dev/null
+    ;;
+esac

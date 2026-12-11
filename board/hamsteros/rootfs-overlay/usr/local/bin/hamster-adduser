@@ -1,0 +1,46 @@
+#!/bin/sh
+clear
+echo "========================================"
+echo "     HAMSTER LINUX - CREATE NEW USER    "
+echo "========================================"
+echo ""
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Error: Only root can create new users."
+    read -p "Press Enter to close..." _
+    exit 1
+fi
+
+printf "Enter new username: "
+read USERNAME
+
+if [ -z "$USERNAME" ]; then
+    echo "Aborted: Username cannot be empty."
+    read -p "Press Enter to close..." _
+    exit 1
+fi
+
+if id "$USERNAME" >/dev/null 2>&1; then
+    echo "Error: User '$USERNAME' already exists!"
+    read -p "Press Enter to close..." _
+    exit 1
+fi
+
+adduser -s /bin/sh "$USERNAME"
+
+if [ $? -eq 0 ]; then
+    addgroup "$USERNAME" tty 2>/dev/null
+    addgroup "$USERNAME" input 2>/dev/null
+    USER_HOME="/home/$USERNAME"
+    mkdir -p "$USER_HOME"
+    cp -f /etc/skel/.twinrc "$USER_HOME/.twinrc"
+    chown -R "$USERNAME:$USERNAME" "$USER_HOME"
+    echo ""
+    echo "Success! User '$USERNAME' has been created."
+else
+    echo ""
+    echo "Failed to create user."
+fi
+
+echo ""
+read -p "Press Enter to close..." _

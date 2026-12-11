@@ -1,0 +1,4 @@
+#!/bin/sh
+neofetch
+echo ""
+read -p "Press Enter to close..." _
