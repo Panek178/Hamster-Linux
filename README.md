@@ -5,8 +5,7 @@
 Hamster Linux is an ultra-lightweight Linux distribution built with Buildroot, designed specifically for vintage and low-end x86 computers (i486, Pentium, K6, Athlon, and i686).
 The goal of this project is to provide a fast, usable, and nostalgic text-mode graphical environment on hardware from the 1990s and early 2000s, complete with a custom TUI login screen, window manager, networking support, and an interactive hard drive installer that works from both CD-ROM and 1.44 MB floppy disks.
 
-[!CAUTION]
-This is an first release of Hamster Linux - expect rough edges, missing features, and potential bugs.
+[!CAUTION] This is an first release of Hamster Linux - expect rough edges, missing features, and potential bugs.
 
 # MINIMAL SYSTEM REQUIREMENTS
 
@@ -23,7 +22,7 @@ Hamster Linux login screen
 Hamster Linux desktop with nano and htop opened
 
 
-#INCLUDED PACKAGES & FEATURES
+# INCLUDED PACKAGES & FEATURES
 
 • Desktop & Window Manager:
 	• Twin – Text-mode windowing environment with full mouse support, overlapping windows, and a custom Hamster Linux application menu.
@@ -40,7 +39,7 @@ Hamster Linux desktop with nano and htop opened
 	• Multi-Floppy Support – Bootable 1.44 MB floppy set using a lightweight kexec trampoline loader (no DOS required).
 
 
-#DOWNLOAD & QUICK START
+# DOWNLOAD & QUICK START
 
 Pre-built images are available in the Releases section:
 • hamster-linux-1.0-i486.iso – Bootable Live CD / USB image with automatic installer.
@@ -54,6 +53,6 @@ qemu-system-i386 -cpu 486 -m 96 -cdrom hamster-linux-1.0-i486.iso -hda disk.img
 ```
 
 
-#LICENSE
+# LICENSE
 
 This project is licensed under the GNU General Public License v3.0 (GPL-3.0) – see the LICENSE file for details.
