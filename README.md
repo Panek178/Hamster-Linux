@@ -9,10 +9,10 @@ The goal of this project is to provide a fast, usable, and nostalgic text-mode g
 
 # MINIMAL SYSTEM REQUIREMENTS
 
-• CPU: At least Intel i486SX or higher
-• RAM: 16 MB or higher
-• Storage: 50 MB free hard disk space (approx. 32 MB installed)
-• Boot media: Bootable CD-ROM drive or 1.44 MB 3.5" Floppy Drive
+• CPU: At least Intel i486SX or higher<br>
+• RAM: 16 MB or higher<br>
+• Storage: 50 MB free hard disk space (approx. 32 MB installed)<br>
+• Boot media: Bootable CD-ROM drive or 1.44 MB 3.5" Floppy Drive<br>
 • Peripheals: VGA-compatible graphics card, PS/2, USB, or Serial COM1/COM2 mouse
 
 <img width="704" height="382" alt="Zrzut ekranu_20261210_193459" src="https://github.com/user-attachments/assets/8b0fa029-b91e-4fe6-9285-bb261f8d451a" />
@@ -25,24 +25,31 @@ Hamster Linux desktop with nano and htop opened
 # INCLUDED PACKAGES & FEATURES
 
 • Desktop & Window Manager:
-	• Twin – Text-mode windowing environment with full mouse support, overlapping windows, and a custom Hamster Linux application menu.
+
+	• Twin – Text-mode windowing environment with full mouse support, overlapping windows, and a custom Hamster Linux application menu.<br>
 	• GPM – Console and desktop mouse server supporting PS/2, USB, and legacy Serial mice.
+	
 • System Utilities & Applications:
-	• Midnight Commander (mc) – Dual-pane visual file manager.
-	• GNU Nano (nano) – Simple and lightweight text editor.
-	• Lynx (lynx) – Text-based web browser.
-	• htop – Interactive process viewer and system monitor.
+
+	• Midnight Commander (mc) – Dual-pane visual file manager.<br>
+	• GNU Nano (nano) – Simple and lightweight text editor.<br>
+	• Lynx (lynx) – Text-based web browser.<br>
+	• htop – Interactive process viewer and system monitor.<br>
 	• Neofetch – System information display tool.
+	
 • Core System & Installer:
-	• Custom TUI Login Manager (hamster-login) – Built-in login screen with multi-user support (root and standard user accounts).
-	• Step-by-Step Setup Wizard (hamster-install) – Guided TUI installer featuring automatic ext2 + swap partitioning, network setup (DHCP / Static IP / Offline), legacy ISA driver selection (NE2000, 3Com 3C509), user creation, and EXTLINUX / GRUB2 bootloader installation.
+
+	• Custom TUI Login Manager (hamster-login) – Built-in login screen with multi-user support (root and standard user accounts).<br>
+	• Step-by-Step Setup Wizard (hamster-install) – Guided TUI installer featuring automatic ext2 + swap partitioning, network setup (DHCP / Static IP / Offline),<br>
+	legacy ISA driver selection (NE2000, 3Com 3C509), user creation, and EXTLINUX / GRUB2 bootloader installation.
 	• Multi-Floppy Support – Bootable 1.44 MB floppy set using a lightweight kexec trampoline loader (no DOS required).
 
 
 # DOWNLOAD & QUICK START
 
 Pre-built images are available in the Releases section:
-• hamster-linux-1.0-i486.iso – Bootable Live CD / USB image with automatic installer.
+
+• hamster-linux-1.0-i486.iso – Bootable Live CD / USB image with automatic installer.<br>
 • hamster-linux-1.0-floppies.zip – 1.44 MB floppy disk image set for machines without a CD-ROM drive.
 
 Running in QEMU (Example)
