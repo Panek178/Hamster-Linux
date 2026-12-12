@@ -3,7 +3,7 @@ export HOME="$(eval echo ~$USER)"
 
 if [ "$(tty)" = "/dev/tty1" ] && [ ! -f /tmp/.textmode ]; then
     # Jesli system nie jest jeszcze zainstalowany na dysku, uruchom kreator instalacji
-    if [ ! -f /etc/.installed ] && [ "$USER" = "root" ]; then
+    if [ ! -f /etc/.installed ] && [ ! -f /tmp/.hamster-live ] && [ "$USER" = "root" ]; then
         /usr/local/bin/hamster-install
     fi
 

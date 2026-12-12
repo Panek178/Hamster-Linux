@@ -9,6 +9,7 @@ AddToMenu " Hamster Linux " (
     "System Info"           ExecTty "/usr/local/bin/hamster-info"
     ""                      Nop
     "Create User"           ExecTty "/usr/local/bin/hamster-adduser"
+    "Install to Disk"       ExecTty "/usr/local/bin/hamster-install-disk"
     ""                      Nop
     "Restart in Text Mode"  Exec "/usr/local/bin/hamster-textmode"
     "Log Out"               Quit

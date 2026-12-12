@@ -25,6 +25,45 @@ fi
 
 ROOT_DEV=$(awk '$2 == "/" {print $1}' /proc/mounts | head -n 1)
 
+# STEP 0: LIVE CD OR INSTALL
+# Pomijane w instalatorze z dyskietek (brak pulpitu - nie ma czego uruchomic "na zywo")
+# oraz gdy instalator wywolano z menu pulpitu (--install).
+if [ "$1" != "--install" ] && command -v twin >/dev/null 2>&1; then
+    draw_header "Welcome" "Hamster Linux 1.0"
+    cat << 'TXT'
+  What would you like to do?
+
+    1) Try Hamster Linux (Live CD)
+       Run the system straight from the CD. Nothing is written to your
+       hard disk; changes are lost when you power off.
+       You can install later from the menu: Hamster Linux > Install to Disk.
+
+    2) Install Hamster Linux to hard disk
+TXT
+    draw_footer "Choose [1-2] (default 1) and press [ENTER]: "
+    read MODE_OPT
+    case "$MODE_OPT" in
+        2) ;;
+        *)
+            # Zapamietaj wybor do konca sesji (tmpfs) - bez pytania przy kolejnym logowaniu
+            touch /tmp/.hamster-live
+            exit 0
+            ;;
+    esac
+fi
+
+if [ -f /etc/.installed ]; then
+    draw_header "Notice" "Hamster Linux is already installed"
+    echo "  This system is already running from a hard disk installation."
+    echo ""
+    printf "  Install again to another (or the same) disk? [y/N]: "
+    read AGAIN
+    case "$AGAIN" in
+        y|Y|yes|YES) ;;
+        *) exit 0 ;;
+    esac
+fi
+
 # STEP 1: WELCOME
 draw_header "Step 1 of 6" "Welcome to Hamster Linux 1.0 Setup"
 cat << 'TXT'
