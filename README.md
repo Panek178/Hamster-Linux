@@ -10,7 +10,7 @@ The goal of this project is to provide a fast, usable, and nostalgic text-mode g
 # MINIMAL SYSTEM REQUIREMENTS
 
 • CPU: At least Intel i486SX or higher<br>
-• RAM: 16 MB for the installed system (a swap partition is recommended), 48 MB for the Live CD (the whole system runs from RAM)<br>
+• RAM: 16 MB (Live CD, floppy installer and installed system; a swap partition is recommended)<br>
 • Storage: 50 MB free hard disk space (approx. 32 MB installed)<br>
 • Boot media: Bootable CD-ROM drive or 1.44 MB 3.5" Floppy Drive<br>
 • Peripheals: VGA-compatible graphics card, PS/2, or Serial COM1/COM2 mouse

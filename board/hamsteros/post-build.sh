@@ -29,3 +29,18 @@ rm -rf usr/share/gettext usr/share/icons usr/share/applications usr/share/pixmap
 
 # Uslugi, ktore na tak malym systemie tylko zajmuja pamiec (syslogd, klogd, crond)
 rm -f etc/init.d/S01syslogd etc/init.d/S02klogd etc/init.d/S50crond
+
+# --- Bootloader dla instalatora ----------------------------------------------
+# Buildroot buduje extlinux kompilatorem docelowym (i486), ale instaluje go do
+# HOST_DIR. Kopiujemy go do rootfs razem z mbr.bin, zeby hamster-install mogl
+# zainstalowac bootloader na dysku (inaczej dysk po instalacji nie startuje).
+cd "${TARGET_DIR}" || exit 1
+if [ -x "${HOST_DIR}/sbin/extlinux" ]; then
+    install -D -m 0755 "${HOST_DIR}/sbin/extlinux" sbin/extlinux
+fi
+for MBR in "${BINARIES_DIR}/syslinux/mbr.bin" "${HOST_DIR}/usr/share/syslinux/mbr.bin"; do
+    if [ -f "$MBR" ]; then
+        install -D -m 0644 "$MBR" usr/share/syslinux/mbr.bin
+        break
+    fi
+done
