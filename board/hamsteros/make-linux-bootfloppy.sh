@@ -20,7 +20,9 @@ rm -f "$LINUX_SRC/arch/x86/boot/bzImage"
 make -C "$LINUX_SRC" ARCH=i386 CROSS_COMPILE="$CROSS" tinyconfig >/dev/null
 cat << 'KCFG' >> "$LINUX_SRC/.config"
 CONFIG_X86_32=y
-CONFIG_M486=y
+CONFIG_M486SX=y
+CONFIG_MODIFY_LDT_SYSCALL=y
+CONFIG_MATH_EMULATION=y
 CONFIG_PRINTK=y
 CONFIG_BINFMT_ELF=y
 CONFIG_BINFMT_SCRIPT=y
@@ -58,6 +60,10 @@ CONFIG_KERNEL_XZ=y
 # CONFIG_EFI_PARTITION is not set
 # CONFIG_MSDOS_PARTITION is not set
 # CONFIG_BUG is not set
+# Laduj jadro od 1 MiB zamiast 16 MiB - inaczej nie wystartuje przy 16-20 MB RAM
+# CONFIG_RELOCATABLE is not set
+CONFIG_PHYSICAL_START=0x100000
+CONFIG_PHYSICAL_ALIGN=0x100000
 KCFG
 make -C "$LINUX_SRC" ARCH=i386 CROSS_COMPILE="$CROSS" olddefconfig >/dev/null
 make -j$(nproc) -C "$LINUX_SRC" ARCH=i386 CROSS_COMPILE="$CROSS" bzImage >/dev/null
@@ -67,7 +73,9 @@ cp "$LINUX_SRC/arch/x86/boot/bzImage" "$BUILD_DIR/floppy_bzImage"
 cp "$BUILD_DIR/main_kernel.config" "$LINUX_SRC/.config"
 [ -f "$BUILD_DIR/main_bzImage" ] && cp "$BUILD_DIR/main_bzImage" "$LINUX_SRC/arch/x86/boot/bzImage"
 
-echo "[2/3] Tworzenie miniaturowego initrd (XZ ze slownikiem 1MB -> ~170 KB)..."
+echo "[2/3] Tworzenie miniaturowego initrd (XZ ze slownikiem 1MB -> ~300 KB)..."
+# Uwaga: "-9" po "--lzma2=..." nadpisuje slownik na 64 MiB i jadro nie rozpakuje initrd
+# ("XZ decompressor ran out of memory"), dlatego preset jest podany wewnatrz --lzma2.
 ${CROSS}gcc -O2 -s board/hamsteros/floppy-loader.c -o "$INITRD_DIR/init"
 chmod 755 "$INITRD_DIR/init"
 
@@ -78,7 +86,7 @@ for lib in ld-uClibc* libc.so* libuClibc*; do
     cp -a output/target/lib/$lib "$INITRD_DIR/lib/" 2>/dev/null || true
 done
 
-(cd "$INITRD_DIR" && find . | cpio -H newc -o --quiet | xz --check=crc32 --lzma2=dict=1MiB -9 > "$BUILD_DIR/initrd.gz")
+(cd "$INITRD_DIR" && find . | cpio -H newc -o --quiet | xz --check=crc32 --lzma2=preset=9e,dict=1MiB > "$BUILD_DIR/initrd.gz")
 
 echo "[3/3] Weryfikacja rozmiaru i zapisywanie dyskietki ($OUT_IMG)..."
 ls -la "$BUILD_DIR/floppy_bzImage" "$BUILD_DIR/initrd.gz"

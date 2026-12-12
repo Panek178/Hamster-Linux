@@ -39,15 +39,18 @@ if [ ! -f "$TARGET_DIR/boot/bzImage" ]; then
     echo "" >"$TTY_DEV"
     echo "  Copying kernel (bzImage) to hard disk..." >"$TTY_DEV"
     KNUM=1
-    while [ "$KNUM" -le 4 ]; do
+    while true; do
         printf "\n  >>> Insert Kernel Floppy #%d (floppy0_kernel%d.img) and press [ENTER]: " "$KNUM" "$KNUM" >"$TTY_DEV"
-        read KANS <"$TTY_DEV"
+        read _ <"$TTY_DEV"
         sleep 1
         if mount -t vfat -o ro /dev/fd0 /mnt/floppy 2>/dev/null; then
             if ls /mnt/floppy/bzimage.* >/dev/null 2>&1; then
                 cat /mnt/floppy/bzimage.* >> "$TARGET_DIR/boot/bzImage"
-                echo "  -> Copied kernel part #$KNUM of 4" >"$TTY_DEV"
+                echo "  -> Copied kernel part #$KNUM" >"$TTY_DEV"
+                LAST_KERNEL=0
+                [ -f /mnt/floppy/LAST.KERNEL ] && LAST_KERNEL=1
                 umount /mnt/floppy
+                [ "$LAST_KERNEL" -eq 1 ] && break
                 KNUM=$((KNUM + 1))
             else
                 echo "  [!] Wrong disk. Please insert floppy0_kernel${KNUM}.img." >"$TTY_DEV"

@@ -55,12 +55,16 @@ mcopy -i "$OUT_DIR/floppy1_initrd.img" "$TMP_DIR/initrd.gz" ::/
 echo "[2/3] Dzielenie jadra bzImage na dyskietki po 1400 KB..."
 split -b 1400k -d output/images/bzImage "$TMP_DIR/bzimage."
 KNUM=1
+KTOTAL=$(ls "$TMP_DIR"/bzimage.* | wc -l)
+touch "$TMP_DIR/LAST.KERNEL"
 for KPART in $(ls "$TMP_DIR"/bzimage.* | sort); do
     KIMG="$OUT_DIR/floppy0_kernel${KNUM}.img"
     dd if=/dev/zero of="$KIMG" bs=1024 count=1440 >/dev/null 2>&1
     mkfs.vfat -F 12 -I -n "HAMSTER_K${KNUM}" "$KIMG" >/dev/null 2>&1
     mcopy -i "$KIMG" "$KPART" ::/
-    echo "Utworzono: $IMG$KIMG"
+    # Znacznik ostatniej dyskietki jadra - instalator nie zgaduje ich liczby
+    [ "$KNUM" -eq "$KTOTAL" ] && mcopy -i "$KIMG" "$TMP_DIR/LAST.KERNEL" ::/
+    echo "Utworzono: $KIMG (czesc $KNUM z $KTOTAL)"
     KNUM=$((KNUM + 1))
 done
 
