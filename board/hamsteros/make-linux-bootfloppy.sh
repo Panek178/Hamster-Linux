@@ -64,6 +64,26 @@ CONFIG_KERNEL_XZ=y
 # CONFIG_RELOCATABLE is not set
 CONFIG_PHYSICAL_START=0x100000
 CONFIG_PHYSICAL_ALIGN=0x100000
+# Mniejsze jadro dyskietki (musi zmiescic sie z initrd i syslinuxem na 1.44 MB)
+CONFIG_LOG_BUF_SHIFT=12
+# CONFIG_RD_GZIP is not set
+# CONFIG_RD_BZIP2 is not set
+# CONFIG_RD_LZMA is not set
+# CONFIG_RD_LZO is not set
+# CONFIG_RD_LZ4 is not set
+# CONFIG_RD_ZSTD is not set
+# CONFIG_XZ_DEC_POWERPC is not set
+# CONFIG_XZ_DEC_ARM is not set
+# CONFIG_XZ_DEC_ARMTHUMB is not set
+# CONFIG_XZ_DEC_ARM64 is not set
+# CONFIG_XZ_DEC_SPARC is not set
+# CONFIG_XZ_DEC_RISCV is not set
+# CONFIG_HID_SUPPORT is not set
+# CONFIG_HID is not set
+# CONFIG_X86_16BIT is not set
+# CONFIG_PERF_EVENTS_INTEL_UNCORE is not set
+# CONFIG_PERF_EVENTS_INTEL_RAPL is not set
+# CONFIG_PERF_EVENTS_INTEL_CSTATE is not set
 KCFG
 make -C "$LINUX_SRC" ARCH=i386 CROSS_COMPILE="$CROSS" olddefconfig >/dev/null
 make -j$(nproc) -C "$LINUX_SRC" ARCH=i386 CROSS_COMPILE="$CROSS" bzImage >/dev/null
@@ -94,8 +114,6 @@ PATH="/sbin:/usr/sbin:$PATH:$(pwd)/output/host/bin"
 dd if=/dev/zero of="$OUT_IMG" bs=512 count=2880 >/dev/null 2>&1
 mkfs.vfat -F 12 -I -n "HAMSTERBOOT" "$OUT_IMG" >/dev/null 2>&1
 syslinux -i "$OUT_IMG"
-mcopy -i "$OUT_IMG" "$BUILD_DIR/floppy_bzImage" ::/vmlinuz
-mcopy -i "$OUT_IMG" "$BUILD_DIR/initrd.gz" ::/initrd.gz
 
 cat << 'SYSCFG' > "$BUILD_DIR/syslinux.cfg"
 DEFAULT hamster
@@ -106,7 +124,17 @@ LABEL hamster
     KERNEL /vmlinuz
     APPEND initrd=/initrd.gz quiet loglevel=1
 SYSCFG
+# Konfiguracja najpierw (jest malutka), potem jadro i initrd. Dyskietka jest
+# prawie pelna - jesli cos sie nie zmiesci, przerwij z czytelnym bledem zamiast
+# zostawiac dyskietke bez syslinux.cfg ("No configuration file found").
 mcopy -i "$OUT_IMG" "$BUILD_DIR/syslinux.cfg" ::/syslinux.cfg
+for F in "floppy_bzImage:vmlinuz" "initrd.gz:initrd.gz"; do
+    if ! mcopy -i "$OUT_IMG" "$BUILD_DIR/${F%%:*}" "::/${F##*:}"; then
+        echo "BLAD: ${F##*:} nie miesci sie na dyskietce 1.44 MB!" >&2
+        ls -la "$BUILD_DIR/floppy_bzImage" "$BUILD_DIR/initrd.gz" >&2
+        exit 1
+    fi
+done
 
 rm -rf "$BUILD_DIR"
 mdir -i "$OUT_IMG" ::/
