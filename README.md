@@ -61,4 +61,4 @@ qemu-system-i386 -cpu 486 -m 96 -cdrom hamster-linux-1.0-i486.iso -hda disk.img
 
 # LICENSE
 
-This project is licensed under the GNU General Public License v3.0 (GPL-3.0) – see the LICENSE file for details.
+This project is licensed under the GNU General Public License v2.0 (GPL-2.0) – see the LICENSE file for details.
