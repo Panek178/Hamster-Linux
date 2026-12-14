@@ -10,6 +10,47 @@
 #include <shadow.h>
 #include <crypt.h>
 
+/*
+ * Klasyczny ekran logowania Hamster Linux (wpisywanie nazwy i hasla).
+ * Domyslnie /usr/sbin/hamster-login (nakladka) pokazuje ekran z kafelkami
+ * uzytkownikow (hamster-greeter); ten program jest uzywany w stylu "classic"
+ * (Personalize > Login screen) albo gdy ekran z kafelkami sie nie uruchomi.
+ * Tytul i podpowiedz pochodza z /etc/hamster/login.conf (TITLE=, HINT=;
+ * pusta wartosc ukrywa tekst), kolory ustawia nakladka przez palete konsoli.
+ */
+#ifndef LOGIN_CONF
+#define LOGIN_CONF "/etc/hamster/login.conf"
+#endif
+#define DEF_TITLE "HAMSTER LINUX 1.1 (i486)"
+#define DEF_HINT "Default login: root (no password)"
+
+/* ostatnia wartosc KLUCZ= z login.conf; 1 = znaleziono (takze pusta) */
+static int conf_get(const char *key, char *out, size_t max) {
+    FILE *f = fopen(LOGIN_CONF, "r");
+    char line[256];
+    size_t kl = strlen(key);
+    int found = 0;
+    if (!f) return 0;
+    while (fgets(line, sizeof(line), f)) {
+        if (strncmp(line, key, kl) == 0 && line[kl] == '=') {
+            char *v = line + kl + 1;
+            v[strcspn(v, "\r\n")] = '\0';
+            snprintf(out, max, "%s", v);
+            found = 1;
+        }
+    }
+    fclose(f);
+    return found;
+}
+
+/* tylko drukowalne ASCII, najwyzej max znakow */
+static void clean_text(char *s, size_t max) {
+    size_t i;
+    for (i = 0; s[i]; i++)
+        if ((unsigned char)s[i] < 32 || (unsigned char)s[i] > 126) s[i] = '?';
+    if (strlen(s) > max) s[max] = '\0';
+}
+
 void setup_tty(void) {
     int fd = open("/dev/tty1", O_RDWR);
     if (fd >= 0) {
@@ -31,10 +72,17 @@ void setup_tty(void) {
 }
 
 void draw_ui(const char *msg) {
+    char title[64] = DEF_TITLE, hint[64] = DEF_HINT;
+    conf_get("TITLE", title, sizeof(title));
+    conf_get("HINT", hint, sizeof(hint));
+    clean_text(title, 40);
+    clean_text(hint, 33);
+    int pad = (42 - (int)strlen(title)) / 2;
+
     printf("\033[?25l\033[0m\033[44m\033[2J\033[H");
     printf("\033[1;33m");
     printf("\033[5;19H+------------------------------------------+");
-    printf("\033[6;19H|         HAMSTER LINUX 1.0 (i486)         |");
+    printf("\033[6;19H|%*s%-*s|", pad, "", 42 - pad, title);
     printf("\033[7;19H+------------------------------------------+");
     printf("\033[0;37;44m");
     printf("\033[8;19H|                                          |");
@@ -43,7 +91,8 @@ void draw_ui(const char *msg) {
     printf("\033[11;19H|                                          |");
     printf("\033[12;19H|  %-38s  |", msg);
     printf("\033[13;19H+------------------------------------------+");
-    printf("\033[15;22H\033[1;36mDefault login: root (no password)\033[0;37;44m");
+    if (hint[0])
+        printf("\033[15;%dH\033[1;36m%s\033[0;37;44m", 40 - (int)strlen(hint) / 2, hint);
     printf("\033[?25h");
     fflush(stdout);
 }
@@ -93,8 +142,9 @@ int check_auth(const char *user, const char *pass) {
 }
 
 void prepare_mouse_for_user(uid_t uid, gid_t gid) {
-    /* Zrestartuj gpm jako root i nadaj pelny dostep do socketu i konsoli */
-    system("killall gpm 2>/dev/null; gpm -m /dev/input/mice -t imps2 2>/dev/null");
+    /* Zrestartuj gpm jako root (urzadzenie myszy z /etc/hamster-mouse.conf,
+     * zapisuje je instalator) i nadaj pelny dostep do socketu i konsoli */
+    system("/etc/init.d/S45gpm restart >/dev/null 2>&1");
     usleep(200000);
     chmod("/dev/gpmctl", 0666);
     chmod("/dev/tty0", 0666);

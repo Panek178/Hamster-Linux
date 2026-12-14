@@ -1,14 +1,31 @@
 #!/bin/sh
+# Rozpakowanie systemu z zestawu dyskietek (floppy2.img ... floppyN.img) na dysk docelowy.
+# Kazda dyskietka systemowa (FAT) zawiera kolejne kawalki archiwum hamster.partNN
+# (tar.gz pociety na czesci; busybox tar nie ma -z, wiec rozpakowanie przez gunzip) i plik DISK.NUM z numerem; ostatnia ma LAST.FLOPPY.
 TARGET_DIR="$1"
 DISK_NUM=2
 
 TTY_DEV="/dev/tty1"
 [ -c "$TTY_DEV" ] || TTY_DEV="/dev/console"
 
-echo "" >"$TTY_DEV"
-echo "  Multi-Floppy Installation Mode (/dev/fd0)" >"$TTY_DEV"
-echo "  -----------------------------------------" >"$TTY_DEV"
+say() { echo "$@" >"$TTY_DEV"; }
 
+say ""
+say "  Multi-Floppy Installation Mode (/dev/fd0)"
+say "  -----------------------------------------"
+
+mount_floppy() {
+    for try in 1 2 3; do
+        mount -t vfat -o ro /dev/fd0 /mnt/floppy 2>/dev/null && return 0
+        if [ "$1" != "vfat" ]; then
+            mount -t ext2 -o ro /dev/fd0 /mnt/floppy 2>/dev/null && return 0
+        fi
+        sleep 1
+    done
+    return 1
+}
+
+mkdir -p /mnt/floppy
 (
     while true; do
         printf "\n  >>> Insert System Floppy Disk #%d (floppy%d.img) and press [ENTER]: " "$DISK_NUM" "$DISK_NUM" >"$TTY_DEV"
@@ -16,48 +33,69 @@ echo "  -----------------------------------------" >"$TTY_DEV"
         [ "$ANS" = "done" ] && break
 
         sleep 1
-        mkdir -p /mnt/floppy
-        if mount -t vfat -o ro /dev/fd0 /mnt/floppy 2>/dev/null || mount -t ext2 -o ro /dev/fd0 /mnt/floppy 2>/dev/null; then
-            if [ -f /mnt/floppy/END.FLOPPY ]; then
+        if mount_floppy; then
+            if ! ls /mnt/floppy/hamster.part* >/dev/null 2>&1; then
                 umount /mnt/floppy
-                break
+                say "  [!] This is not a Hamster Linux system floppy. Insert floppy${DISK_NUM}.img."
+                continue
             fi
-            cat /mnt/floppy/hamster.part* 2>/dev/null
+            # Kontrola kolejnosci dyskietek
+            if [ -f /mnt/floppy/DISK.NUM ] && [ "$(cat /mnt/floppy/DISK.NUM)" != "$DISK_NUM" ]; then
+                say "  [!] Wrong floppy (this is disk #$(cat /mnt/floppy/DISK.NUM)). Insert floppy${DISK_NUM}.img."
+                umount /mnt/floppy
+                continue
+            fi
+            cat /mnt/floppy/hamster.part*
             LAST_DISK=0
             [ -f /mnt/floppy/LAST.FLOPPY ] && LAST_DISK=1
             umount /mnt/floppy
-            echo "  -> Disk #$DISK_NUM extracted." >"$TTY_DEV"
+            say "  -> Disk #$DISK_NUM extracted."
             [ "$LAST_DISK" -eq 1 ] && break
             DISK_NUM=$((DISK_NUM + 1))
         else
-            echo "  [!] Could not read floppy disk #$DISK_NUM. Check disk and try again." >"$TTY_DEV"
+            say "  [!] Could not read floppy disk #$DISK_NUM. Check disk and try again (or type 'done' to abort)."
         fi
     done
-) | tar -xzf - -C "$TARGET_DIR"
+) | gunzip -c | tar -xf - -C "$TARGET_DIR"
+TAR_RC=$?   # status ostatniego polecenia potoku (tar)
 
-if [ ! -f "$TARGET_DIR/boot/bzImage" ]; then
-    echo "" >"$TTY_DEV"
-    echo "  Copying kernel (bzImage) to hard disk..." >"$TTY_DEV"
+if [ "$TAR_RC" -ne 0 ]; then
+    say ""
+    say "  [!] Extracting the system archive failed (damaged or missing floppy?)."
+fi
+
+if [ ! -s "$TARGET_DIR/boot/bzImage" ]; then
+    say ""
+    say "  Copying kernel (bzImage) to hard disk..."
+    rm -f "$TARGET_DIR/boot/bzImage"
     KNUM=1
     while true; do
         printf "\n  >>> Insert Kernel Floppy #%d (floppy0_kernel%d.img) and press [ENTER]: " "$KNUM" "$KNUM" >"$TTY_DEV"
         read _ <"$TTY_DEV"
         sleep 1
-        if mount -t vfat -o ro /dev/fd0 /mnt/floppy 2>/dev/null; then
-            if ls /mnt/floppy/bzimage.* >/dev/null 2>&1; then
-                cat /mnt/floppy/bzimage.* >> "$TARGET_DIR/boot/bzImage"
-                echo "  -> Copied kernel part #$KNUM" >"$TTY_DEV"
+        if mount_floppy vfat; then
+            # czesc jadra nr KNUM-1 (nazwa 8.3 moze byc pokazana malymi lub wielkimi literami)
+            PART=$(printf '%02d' $((KNUM - 1)))
+            PART_FILE=""
+            for f in "/mnt/floppy/bzimage.$PART" "/mnt/floppy/BZIMAGE.$PART"; do
+                [ -f "$f" ] && PART_FILE="$f"
+            done
+            if [ -n "$PART_FILE" ]; then
+                cat "$PART_FILE" >> "$TARGET_DIR/boot/bzImage"
+                say "  -> Copied kernel part #$KNUM"
                 LAST_KERNEL=0
-                [ -f /mnt/floppy/LAST.KERNEL ] && LAST_KERNEL=1
+                [ -f /mnt/floppy/LAST.KERNEL ] || [ -f /mnt/floppy/last.kernel ] && LAST_KERNEL=1
                 umount /mnt/floppy
                 [ "$LAST_KERNEL" -eq 1 ] && break
                 KNUM=$((KNUM + 1))
             else
-                echo "  [!] Wrong disk. Please insert floppy0_kernel${KNUM}.img." >"$TTY_DEV"
+                say "  [!] Wrong disk. Please insert floppy0_kernel${KNUM}.img."
                 umount /mnt/floppy
             fi
         else
-            echo "  [!] Cannot mount /dev/fd0. Check disk and try again." >"$TTY_DEV"
+            say "  [!] Cannot mount /dev/fd0. Check disk and try again."
         fi
     done
 fi
+
+[ "$TAR_RC" -eq 0 ]

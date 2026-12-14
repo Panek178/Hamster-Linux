@@ -1,0 +1,191 @@
+#!/bin/sh
+# Hamster Linux - ustawienia ekranu (tryb tekstowy VGA):
+#   rozdzielczosc  = liczba wierszy, zalezy od wysokosci czcionki (16/14/8 px) - od razu
+#   odswiezanie    = 70 Hz (400 linii) lub 60 Hz (480 linii) - tryb VGA przy starcie systemu
+#   kolory         = paleta 16 kolorow konsoli - od razu
+#
+#   hamster-display            - okno ustawien
+#   hamster-display --apply    - zastosuj ustawienia uzytkownika (wywolywane przy logowaniu)
+. /usr/local/lib/hamster/ui.sh
+
+FONT_DIR=/usr/share/hamster/fonts
+BOOT_CFG=/boot/syslinux.cfg
+TTY_OUT=/dev/tty1
+[ -w "$TTY_OUT" ] || TTY_OUT=/dev/tty
+
+. /usr/local/lib/hamster/palette.sh
+
+palette_name() {
+    case "$1" in
+        soft) echo "Soft" ;; gray) echo "Grayscale" ;; green) echo "Green monitor" ;;
+        amber) echo "Amber monitor" ;; contrast) echo "High contrast" ;; *) echo "Standard VGA" ;;
+    esac
+}
+
+# podmiany palety ustawione w Personalize > Interface colors
+ui_overrides() {
+    _r=""
+    _v=$(ui_conf_get display UI_SELECT ""); [ -n "$_v" ] && _r="$_r 2=$_v"
+    _v=$(ui_conf_get display UI_MENU "");   [ -n "$_v" ] && _r="$_r 7=$_v"
+    _v=$(ui_conf_get display UI_KEYS "");   [ -n "$_v" ] && _r="$_r 1=$_v"
+    _v=$(ui_conf_get display UI_FRAME "");  [ -n "$_v" ] && _r="$_r 4=$_v"
+    _v=$(ui_conf_get display UI_TITLE "");  [ -n "$_v" ] && _r="$_r 15=$_v"
+    _v=$(ui_conf_get display UI_GADGET ""); [ -n "$_v" ] && _r="$_r 6=$_v"
+    echo "$_r"
+}
+
+apply_palette() {  # [baza] - baza + kolory interfejsu uzytkownika
+    _p="${1:-$(ui_conf_get display PALETTE vga)}"
+    pal_apply "$TTY_OUT" "$_p" "$(ui_overrides)"
+    echo "user" > /tmp/.hamster-palette 2>/dev/null
+}
+
+# gpm odczytuje rozmiar ekranu tylko przy starcie lub po SIGWINCH - bez tego kursor
+# myszy zostaje w obszarze starej rozdzielczosci
+notify_gpm() {
+    if [ "$(id -u)" = 0 ]; then
+        /usr/local/sbin/hamster-gpm-resize
+    else
+        sudo -n /usr/local/sbin/hamster-gpm-resize >/dev/null 2>&1
+    fi
+}
+
+apply_font() {  # 16|14|8
+    [ -f "$FONT_DIR/cp437-8x$1.psf" ] || return 1
+    loadfont < "$FONT_DIR/cp437-8x$1.psf" > "$TTY_OUT" 2>/dev/null || return 1
+    echo "$1" > /tmp/.hamster-font 2>/dev/null
+    notify_gpm
+}
+
+# 480 linii (60 Hz) gdy system wystartowal z vga=0x0f05/06/07
+boot_lines() {
+    case " $(cat /proc/cmdline) " in
+        *" vga=0x0f05 "*|*" vga=0x0f06 "*|*" vga=0x0f07 "*|*" vga=3845 "*|*" vga=3846 "*|*" vga=3847 "*) echo 480 ;;
+        *) echo 400 ;;
+    esac
+}
+cfg_lines() {  # tryb zapisany na nastepny start (bez pliku konfiguracji = jak teraz)
+    if [ ! -r "$BOOT_CFG" ]; then boot_lines
+    elif grep -q "vga=0x0f0[567]" "$BOOT_CFG"; then echo 480
+    else echo 400; fi
+}
+rows_for() {  # linie czcionka
+    echo $(( $1 / $2 ))
+}
+
+# okna Media/Draw/Film Maker w ~/.twinrc maja wypelniac caly ekran (wiersze - 3)
+fit_app_windows() {
+    _f=$(ui_conf_get display FONT 16)
+    _r=$(( $(boot_lines) / _f - 3 ))
+    [ -w "$HOME/.twinrc" ] && grep -q "_HamsterMedia" "$HOME/.twinrc" || return 0
+    sed -i -e "s/^\(AddToFunc _HamsterMedia .*Resize 78 \)[0-9][0-9]*/\1$_r/" \
+           -e "s/^\(AddToFunc _HamsterDraw .*Resize 78 \)[0-9][0-9]*/\1$_r/" \
+           -e "s/^\(AddToFunc _HamsterFilm .*Resize 78 \)[0-9][0-9]*/\1$_r/" "$HOME/.twinrc"
+}
+
+# --- wylogowanie: przywroc standardowy ekran dla nastepnego uzytkownika ---
+if [ "$1" = "--reset" ]; then
+    CURF=$(cat /tmp/.hamster-font 2>/dev/null || echo rom)
+    [ "$CURF" = rom ] || [ "$CURF" = 16 ] || apply_font 16
+    exit 0
+fi
+
+# --- tryb logowania: zastosuj ustawienia uzytkownika (tylko na konsoli tty1) ---
+if [ "$1" = "--apply" ]; then
+    FONT=$(ui_conf_get display FONT 16)
+    CURF=$(cat /tmp/.hamster-font 2>/dev/null || echo rom)
+    [ "$FONT" = 16 ] && [ "$CURF" = rom ] || [ "$FONT" = "$CURF" ] || apply_font "$FONT"
+    # paleta zawsze: ekran logowania mogl ustawic wlasne kolory
+    apply_palette
+    fit_app_windows
+    exit 0
+fi
+if [ "$1" = "--apply-palette" ]; then
+    apply_palette
+    exit 0
+fi
+
+menu_resolution() {
+    L=$(boot_lines)
+    CURF=$(ui_conf_get display FONT 16)
+    printf '%s\n' \
+        "80x$(rows_for $L 16)   (8x16 font, standard)$( [ "$CURF" = 16 ] && echo '  *')" \
+        "80x$(rows_for $L 14)   (8x14 font)$( [ "$CURF" = 14 ] && echo '  *')" \
+        "80x$(rows_for $L 8)   (8x8 font, small)$( [ "$CURF" = 8 ] && echo '  *')" > /tmp/.hdisp.$$
+    ui_list "Resolution" "Text mode, $L scan lines. Applied immediately." " Click or Enter = apply, Esc = back" < /tmp/.hdisp.$$ || { rm -f /tmp/.hdisp.$$; return; }
+    rm -f /tmp/.hdisp.$$
+    case "$UI_SEL" in 1) F=16 ;; 2) F=14 ;; *) F=8 ;; esac
+    if apply_font "$F"; then
+        ui_conf_set display FONT "$F"
+        fit_app_windows
+        ui_msg "Resolution" "Screen set to 80x$(rows_for $L $F).\n\nIf the desktop does not fill the screen correctly,\nlog out and log in again."
+    else
+        ui_msg "Resolution" "Could not change the font.\nThis works only on the local console (tty1)."
+    fi
+}
+
+menu_refresh() {
+    L=$(boot_lines); C=$(cfg_lines)
+    printf '%s\n' \
+        "70 Hz  (VGA 400 lines: 80x25 / 80x28 / 80x50)$( [ "$C" = 400 ] && echo '  *')" \
+        "60 Hz  (VGA 480 lines: 80x30 / 80x34 / 80x60)$( [ "$C" = 480 ] && echo '  *')" > /tmp/.hdisp.$$
+    ui_list "Refresh Rate" "Now: $( [ "$L" = 480 ] && echo 60 || echo 70) Hz. Change takes effect after restart." " Click or Enter = choose, Esc = back" < /tmp/.hdisp.$$ || { rm -f /tmp/.hdisp.$$; return; }
+    rm -f /tmp/.hdisp.$$
+    if [ ! -w "$BOOT_CFG" ]; then
+        if [ -f /etc/.installed ]; then
+            ui_msg "Refresh Rate" "Changing the refresh rate requires the administrator\n(log in as root)."
+        else
+            ui_msg "Refresh Rate" "The refresh rate is set when the system starts.\nOn the Live CD it cannot be saved - install\nHamster Linux to disk to change it."
+        fi
+        return
+    fi
+    if [ "$UI_SEL" = 2 ]; then NEWVGA=" vga=0x0f05"; else NEWVGA=""; fi
+    sed -i "/^[[:space:]]*APPEND /{s/ vga=[^ ]*//g; s/\$/$NEWVGA/}" "$BOOT_CFG" && sync
+    if grep -q "APPEND" "$BOOT_CFG"; then
+        ui_msg "Refresh Rate" "Saved. The new refresh rate will be used\nafter restarting the computer."
+    else
+        ui_msg "Refresh Rate" "Could not update $BOOT_CFG."
+    fi
+}
+
+menu_colors() {
+    CURP=$(ui_conf_get display PALETTE vga)
+    for p in vga soft gray green amber contrast; do
+        echo "$(palette_name $p)$( [ "$CURP" = "$p" ] && echo '  *')"
+    done > /tmp/.hdisp.$$
+    ui_list "Colors" "Console color palette (16 colors). Applied immediately." " Click or Enter = apply, Esc = back" < /tmp/.hdisp.$$ || { rm -f /tmp/.hdisp.$$; return; }
+    rm -f /tmp/.hdisp.$$
+    case "$UI_SEL" in 1) P=vga ;; 2) P=soft ;; 3) P=gray ;; 4) P=green ;; 5) P=amber ;; *) P=contrast ;; esac
+    ui_conf_set display PALETTE "$P"
+    apply_palette "$P"
+}
+
+ui_init 16 64
+trap 'ui_end' EXIT
+while true; do
+    L=$(boot_lines); C=$(cfg_lines)
+    F=$(ui_conf_get display FONT 16)
+    P=$(ui_conf_get display PALETTE vga)
+    RATE="$( [ "$L" = 480 ] && echo 60 || echo 70) Hz"
+    [ "$C" != "$L" ] && RATE="$RATE  (after restart: $( [ "$C" = 480 ] && echo 60 || echo 70) Hz)"
+    printf '%s\n' \
+        "Resolution:    80x$(rows_for $L $F)" \
+        "Refresh rate:  $RATE" \
+        "Colors:        $(palette_name $P)" \
+        "-" \
+        "Restore defaults" \
+        "Back" > /tmp/.hdisp_main.$$
+    ui_list "Display Settings" "VGA text mode" " Click or Enter = change, Esc = back" < /tmp/.hdisp_main.$$ || break
+    case "$UI_SEL" in
+        1) menu_resolution ;;
+        2) menu_refresh ;;
+        3) menu_colors ;;
+        5)
+            ui_conf_set display FONT 16; ui_conf_set display PALETTE vga
+            apply_font 16; apply_palette vga
+            ui_msg "Display Settings" "Resolution and colors restored to defaults." ;;
+        *) break ;;
+    esac
+done
+rm -f /tmp/.hdisp_main.$$
+exit 0

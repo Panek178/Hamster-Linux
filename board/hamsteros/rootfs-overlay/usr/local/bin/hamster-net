@@ -1,11 +1,11 @@
 #!/bin/sh
 clear
 echo "=================================================="
-echo "       HAMSTER LINUX 1.0 - NETWORK SETUP          "
+echo "       HAMSTER LINUX 1.1 - NETWORK SETUP          "
 echo "=================================================="
 echo ""
 echo "Active interfaces:"
-ip -brief addr 2>/dev/null || ifconfig -a
+ip addr show 2>/dev/null || ifconfig -a
 echo ""
 echo "Options:"
 echo "  1) Auto-configure via DHCP (eth0)"

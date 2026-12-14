@@ -1,0 +1,46 @@
+Hamster Linux - Media, Draw i Film Maker
+========================================
+
+Programy (menu "Hamster Linux" albo w terminalu):
+  media [plik...]   pokazuje .bmp, .mp4, .hpf i .hvf
+  draw [plik]       rysuje obrazki .hpf (kratki + litery) i .bmp
+  hfm [plik]        Hamster Film Maker - filmy poklatkowe .hvf i .mp4
+
+MP4: odtwarzanie H.264 i MPEG-4 (FFmpeg), zapis z Film Makera jako MPEG-4.
+Przy 16 MB RAM najlepiej filmy do ok. 320x240 - Media sprawdza wolna pamiec
+i odmawia, zamiast zawiesic system.
+
+Obraz na tapecie: Personalize > Desktop background > Picture.
+Obraz na ekranie logowania: Personalize > Login screen > Background (root).
+
+Ekran tekstowy ma 16 kolorow. Kazda komorka (znak) to dwa "piksele"
+(gorna i dolna polowka), wiec ekran 80x25 pokazuje obraz 80x48.
+Obraz wiekszy niz ekran jest zmniejszany do tego, co sie zmiesci.
+W Media: d = rodzaj ditheringu, f = dopasuj do okna, q = koniec.
+
+Formaty Hamster (liczby little endian)
+-------------------------------------
+Komorka = 2 bajty: znak CP437 i atrybut (kolor tekstu | kolor tla << 4),
+kolory jak w karcie VGA: 0 czarny 1 niebieski 2 zielony 3 turkusowy
+4 czerwony 5 fioletowy 6 brazowy 7 szary 8-15 jasne odpowiedniki.
+Tlo w praktyce 0-7 (tak dziala tryb tekstowy).
+
+HPF - Hamster Photo Format
+  0   "HPF1"
+  4   u16 szerokosc w komorkach, u16 wysokosc
+  8   u8 flagi (bit 0 = RLE), u8 0
+  10  komorki wierszami; przy RLE: [ile 1..255][znak][atrybut]...
+
+HVF - Hamster Video Format
+  0   "HVF1", u16 szerokosc, u16 wysokosc, u16 czas klatki w ms,
+      u16 0, u32 liczba klatek
+  16  klatki: u8 typ, u8 0, u16 czas tej klatki w ms (0 = domyslny),
+      u32 dlugosc danych, dane
+      typ 0 - cala klatka (RLE jak w HPF)
+      typ 1 - zmiany: [pomin 0..255][ile 0..255] + ile komorek, do konca
+
+Polowki komorki: znak 223 (gorna polowka) - tekst = gora, tlo = dol;
+220 (dolna) - odwrotnie; 219 - pelny klocek; spacja - kolor tla.
+
+Przyklady: hamster.hpf, hamster-run.hvf, hamster-run.mp4, sunset.bmp (w tym katalogu).
+Zrodla programu: /usr/share/hamster/src/media

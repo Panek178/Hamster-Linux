@@ -14,7 +14,9 @@ rm -rf "$OUT_DIR" "$TMP_DIR"
 mkdir -p "$OUT_DIR" "$TMP_DIR"
 
 echo "Pakowanie systemu do tar.gz..."
-tar -czf "$TMP_DIR/system.tar.gz" -C "$TARGET_DIR" .
+# boot/ (jadro) przychodzi z dyskietek jadra, isolinux/ jest tylko na plycie
+(cd "$TARGET_DIR" && tar --numeric-owner --sort=name --exclude=./boot --exclude=./isolinux -cf - .) \
+    | gzip -9 > "$TMP_DIR/system.tar.gz"
 
 echo "Dzielenie na czesci po 1400 KB (format FAT12 1.44MB)..."
 split -b 1400k -d "$TMP_DIR/system.tar.gz" "$TMP_DIR/hamster.part"
@@ -30,6 +32,9 @@ for PART in $PARTS; do
     dd if=/dev/zero of="$IMG" bs=1024 count=1440 >/dev/null 2>&1
     mkfs.vfat -F 12 -n "HAMSTER_D${DISK_NUM}" "$IMG" >/dev/null 2>&1
     mcopy -i "$IMG" "$PART" ::/
+    # numer dyskietki - instalator sprawdza kolejnosc (hamster-install-floppy-helper)
+    printf '%s' "$DISK_NUM" > "$TMP_DIR/DISK.NUM"
+    mcopy -o -i "$IMG" "$TMP_DIR/DISK.NUM" ::/DISK.NUM
     if [ "$IDX" -eq "$TOTAL" ]; then
         touch "$TMP_DIR/LAST.FLOPPY"
         mcopy -i "$IMG" "$TMP_DIR/LAST.FLOPPY" ::/

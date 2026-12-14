@@ -36,7 +36,7 @@ int main(void) {
     if (pk) { fprintf(pk, "1\n"); fclose(pk); }
 
     printf("\033[2J\033[H==========================================================\n");
-    printf("   HAMSTER LINUX 1.0 - FLOPPY BOOT LOADER (NO-DOS MODE)   \n");
+    printf("   HAMSTER LINUX 1.1 - FLOPPY BOOT LOADER (NO-DOS MODE)   \n");
     printf("==========================================================\n\n");
     fflush(stdout);
 
@@ -87,7 +87,10 @@ int main(void) {
     fflush(stdout);
     pid_t pid = fork();
     if (pid == 0) {
-        execl("/sbin/kexec", "kexec", "-l", "/tmp/bzImage", "--initrd=/tmp/initrd.gz", "--append=quiet loglevel=1", NULL);
+        /* --real-mode: jadro startuje przez swoj kod trybu rzeczywistego (setup),
+         * tak jak z bootloadera. W obrazach dyskietek 1.1 ta opcja byla wpisana
+         * na stale w binarke kexec (real_mode_entry = 1); tu jest jawnym argumentem. */
+        execl("/sbin/kexec", "kexec", "-l", "/tmp/bzImage", "--real-mode", "--initrd=/tmp/initrd.gz", "--append=quiet loglevel=1", NULL);
         _exit(1);
     }
     waitpid(pid, NULL, 0);

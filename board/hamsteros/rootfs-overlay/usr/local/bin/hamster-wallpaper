@@ -1,0 +1,57 @@
+#!/bin/sh
+# Hamster Linux - tlo pulpitu twin: obraz (bmp, hpf, hvf, mp4) albo wzor.
+# Ustawienia z ~/.hamster/theme (Personalize > Desktop background):
+#   WALLPAPER=sciezka (pusty = bez obrazu), WALLFIT=fit|fill|center|tile,
+#   BG, FG, PATTERN - kolor, kolor znakow i wzor (takze wokol obrazu).
+# Uruchamiany przy starcie pulpitu (.twinrc) i przez Personalize.
+# Obraz jest zamieniany na kratki raz i zapisywany w ~/.hamster/wallpaper.hpf.
+. /usr/local/lib/hamster/ui.sh
+
+vga() {  # nazwa koloru twina -> numer VGA 0-7
+    case "$1" in
+        Black) echo 0 ;; Blue) echo 1 ;; Green) echo 2 ;; Cyan) echo 3 ;;
+        Red) echo 4 ;; Magenta) echo 5 ;; Yellow) echo 6 ;; *) echo 7 ;;
+    esac
+}
+# kolor znakow wzoru dobrany do tla (tak samo jak w Personalize)
+auto_fg() {
+    case "$1" in
+        Black) echo "Blue" ;; Blue) echo "High Black" ;; White) echo "High White" ;;
+        Cyan) echo "Blue" ;; Green) echo "Black" ;; *) echo "High Black" ;;
+    esac
+}
+
+BG=$(ui_conf_get theme BG Blue)
+FG=$(ui_conf_get theme FG auto)
+PAT=$(ui_conf_get theme PATTERN medium)
+WALL=$(ui_conf_get theme WALLPAPER "")
+FIT=$(ui_conf_get theme WALLFIT fit)
+[ "$FG" = auto ] || [ -z "$FG" ] && FG=$(auto_fg "$BG")
+case "$FG" in
+    High*) FGV=$(( $(vga "${FG#High }") + 8 )) ;;
+    *) FGV=$(vga "$FG") ;;
+esac
+BGV=$(vga "$BG")
+ATTR=$(( FGV + BGV * 16 ))
+
+SIZE=$(/usr/local/bin/hamster-setbg --size 2>/dev/null) || exit 1
+set -- $SIZE
+W=${1:-80}; H=${2:-25}
+
+if [ -n "$WALL" ] && [ -r "$WALL" ]; then
+    SRC="$WALL"; MODE="$FIT"
+    # na tlo wokol obrazu: kolor tla (bez wzoru)
+    RATTR=$(( BGV * 16 + 7 ))
+else
+    SRC="pattern:$PAT:$FGV:$BGV"; MODE=tile; RATTR=$ATTR
+fi
+
+CACHE="$HAMSTER_DIR/wallpaper.hpf"
+KEYF="$HAMSTER_DIR/wallpaper.key"
+KEY="$SRC|$MODE|$RATTR|$W|$H|$(ls -ln "$WALL" 2>/dev/null | awk '{print $5, $6, $7, $8}')"
+if [ ! -f "$CACHE" ] || [ "$(cat "$KEYF" 2>/dev/null)" != "$KEY" ]; then
+    /usr/bin/hamster-media --render "$SRC" "$CACHE.tmp" "$W" "$H" "$MODE" "$RATTR" 2>/dev/null || { rm -f "$CACHE.tmp"; exit 1; }
+    mv "$CACHE.tmp" "$CACHE"
+    echo "$KEY" > "$KEYF"
+fi
+exec /usr/local/bin/hamster-setbg "$CACHE"

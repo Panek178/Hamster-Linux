@@ -1,4 +1,5 @@
 NAME="Hamster Linux"
-VERSION="1.0"
+VERSION="1.1"
 ID=hamsterlinux
-PRETTY_NAME="Hamster Linux 1.0 (i486-i686)"
+VERSION_ID=1.1
+PRETTY_NAME="Hamster Linux 1.1 (i486-i686)"

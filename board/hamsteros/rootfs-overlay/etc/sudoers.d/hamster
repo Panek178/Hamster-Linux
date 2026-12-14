@@ -1,0 +1,2 @@
+# Hamster Linux: zmiana rozdzielczosci (Display Settings) powiadamia serwer myszy
+ALL ALL=(root) NOPASSWD: /usr/local/sbin/hamster-gpm-resize

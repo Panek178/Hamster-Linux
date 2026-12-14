@@ -1,0 +1,200 @@
+#!/bin/sh
+# Hamster Linux - menu pulpitu (prawy przycisk myszy na pulpicie lub Desktop > Desktop Menu).
+# Operacje dzialaja w "folderze pulpitu" (domyslnie katalog domowy).
+. /usr/local/lib/hamster/ui.sh
+
+CLIP="$HAMSTER_DIR/clipboard"
+
+get_location() {
+    LOC=$(ui_conf_get desktop LOCATION "$HOME")
+    [ -d "$LOC" ] || LOC="$HOME"
+}
+
+# nowe okno terminala twina (z bieżącym folderem), niezalezne od tego okna
+spawn_twterm() {  # [polecenie]
+    if [ -n "$1" ]; then
+        (cd "$LOC" && setsid twterm -e "$1" >/dev/null 2>&1 &)
+    else
+        (cd "$LOC" && setsid twterm >/dev/null 2>&1 &)
+    fi
+    sleep 1
+}
+
+# lista elementow folderu: katalogi z "/" na koncu, potem pliki
+list_entries() {
+    ls -1 "$LOC" 2>/dev/null | while IFS= read -r f; do
+        [ -d "$LOC/$f" ] && echo "$f/"
+    done
+    ls -1 "$LOC" 2>/dev/null | while IFS= read -r f; do
+        [ -d "$LOC/$f" ] || echo "$f"
+    done
+}
+
+clip_count() { [ -s "$CLIP" ] && echo $(( $(grep -c '' "$CLIP") - 1 )) || echo 0; }
+clip_mode()  { sed -n '1s/^MODE=//p' "$CLIP" 2>/dev/null; }
+
+do_new_folder() {
+    ui_input "New Folder" "Folder name (in $LOC):" "New Folder" || return
+    case "$UI_TEXT" in */*) ui_msg "New Folder" "A name cannot contain '/'."; return ;; esac
+    if [ -e "$LOC/$UI_TEXT" ]; then ui_msg "New Folder" "'$UI_TEXT' already exists."; return; fi
+    mkdir "$LOC/$UI_TEXT" 2>/tmp/.hd_err.$$ || ui_msg "New Folder" "Could not create folder:\n$(cat /tmp/.hd_err.$$)"
+    rm -f /tmp/.hd_err.$$
+}
+
+do_new_file() {
+    ui_input "New Text File" "File name (in $LOC):" "New File.txt" || return
+    case "$UI_TEXT" in */*) ui_msg "New Text File" "A name cannot contain '/'."; return ;; esac
+    if [ -e "$LOC/$UI_TEXT" ]; then ui_msg "New Text File" "'$UI_TEXT' already exists."; return; fi
+    if ! : > "$LOC/$UI_TEXT" 2>/dev/null; then ui_msg "New Text File" "Could not create the file (no permission?)."; return; fi
+    if ui_yesno "New Text File" "Open '$UI_TEXT' in the editor (nano)?"; then
+        HAMSTER_EDIT="$LOC/$UI_TEXT"; export HAMSTER_EDIT
+        spawn_twterm /usr/local/bin/hamster-edit
+        EXIT_MENU=1
+    fi
+}
+
+# Kopiuj / wytnij: wybor elementow z listy
+do_select() {  # copy|cut
+    MODE="$1"
+    ENTRIES=$(list_entries)
+    if [ -z "$ENTRIES" ]; then ui_msg "$MODE" "This folder is empty:\n$LOC"; return; fi
+    case "$MODE" in copy) T="Copy" ;; *) T="Cut" ;; esac
+    ui_list "$T - select items" "$LOC" " Space/click = select, Enter = $T, Esc = cancel" 1 <<UIEOF || return
+$ENTRIES
+UIEOF
+    [ "$UI_MARKED" = " " ] && { ui_msg "$T" "Nothing selected."; return; }
+    {
+        echo "MODE=$MODE"
+        for i in $UI_MARKED; do
+            name=$(printf '%s\n' "$ENTRIES" | sed -n "${i}p")
+            name=${name%/}
+            echo "$LOC/$name"
+        done
+    } > "$CLIP"
+    N=$(clip_count)
+    # sciezki takze do schowka twina (wklejanie tekstu w terminalu)
+    sed 1d "$CLIP" | twclip >/dev/null 2>&1 &
+    ui_msg "$T" "$N item(s) ready. Change location if needed and choose Paste."
+}
+
+# unikalna nazwa w folderze docelowym: "nazwa (2)", "nazwa (3)"...
+unique_name() {  # katalog nazwa
+    _n="$2"; _i=2
+    while [ -e "$1/$_n" ]; do
+        case "$2" in
+            *.*) _n="${2%.*} ($_i).${2##*.}" ;;
+            *)   _n="$2 ($_i)" ;;
+        esac
+        _i=$((_i + 1))
+    done
+    echo "$_n"
+}
+
+do_paste() {
+    [ -s "$CLIP" ] || { ui_msg "Paste" "The clipboard is empty.\nUse Copy or Cut first."; return; }
+    MODE=$(clip_mode)
+    ui_header "Paste" "into $LOC"
+    printf '\n'
+    OK=0; FAIL=0
+    sed 1d "$CLIP" > /tmp/.hd_clip.$$
+    while IFS= read -r SRC; do
+        [ -n "$SRC" ] || continue
+        NAME=$(basename "$SRC")
+        if [ ! -e "$SRC" ]; then
+            printf ' %s- missing: %s%s\n' "$UI_C_DIM" "$SRC" "$UI_C_OFF"; FAIL=$((FAIL + 1)); continue
+        fi
+        case "$LOC/" in
+            "$SRC"/*) printf ' - cannot put a folder inside itself: %s\n' "$NAME"; FAIL=$((FAIL + 1)); continue ;;
+        esac
+        DEST="$LOC/$NAME"
+        if [ "$MODE" = cut ] && [ "$(dirname "$SRC")" = "$LOC" ]; then
+            printf ' - already here: %s\n' "$NAME"; OK=$((OK + 1)); continue
+        fi
+        [ -e "$DEST" ] && DEST="$LOC/$(unique_name "$LOC" "$NAME")"
+        printf ' %s -> %s\n' "$NAME" "$(basename "$DEST")"
+        if [ "$MODE" = cut ]; then
+            mv "$SRC" "$DEST" 2>/dev/null && OK=$((OK + 1)) || { printf '   failed!\n'; FAIL=$((FAIL + 1)); }
+        else
+            cp -a "$SRC" "$DEST" 2>/dev/null && OK=$((OK + 1)) || { printf '   failed (disk full / no permission?)\n'; FAIL=$((FAIL + 1)); }
+        fi
+    done < /tmp/.hd_clip.$$
+    rm -f /tmp/.hd_clip.$$
+    # po wycieciu schowek jest pusty
+    [ "$MODE" = cut ] && rm -f "$CLIP"
+    printf '\n Done: %d OK, %d failed.\n' "$OK" "$FAIL"
+    printf '\033[%d;1H%s Press any key or click to continue%s' "$UI_ROWS" "$UI_C_HINT" "$UI_C_OFF"
+    ui_key
+}
+
+do_location() {
+    CUR="$LOC"
+    while true; do
+        {
+            echo "[ Use this folder ]"
+            echo "-"
+            [ "$CUR" != / ] && echo ".. (up)"
+            ls -1 "$CUR" 2>/dev/null | while IFS= read -r f; do [ -d "$CUR/$f" ] && echo "$f/"; done
+            echo "-"
+            echo "[ Home folder ]"
+            echo "[ Type a path... ]"
+        } > /tmp/.hd_loc.$$
+        ui_list "Change Location" "$CUR" " Enter/click = open folder, Esc = cancel" < /tmp/.hd_loc.$$ || { rm -f /tmp/.hd_loc.$$; return; }
+        PICK=$(sed -n "${UI_SEL}p" /tmp/.hd_loc.$$)
+        rm -f /tmp/.hd_loc.$$
+        case "$PICK" in
+            "[ Use this folder ]") ui_conf_set desktop LOCATION "$CUR"; LOC="$CUR"; return ;;
+            ".. (up)") CUR=$(dirname "$CUR") ;;
+            "[ Home folder ]") CUR="$HOME" ;;
+            "[ Type a path... ]")
+                ui_input "Change Location" "Folder path:" "$CUR" || continue
+                if [ -d "$UI_TEXT" ]; then CUR="$UI_TEXT"; else ui_msg "Change Location" "Not a folder:\n$UI_TEXT"; fi ;;
+            */) if [ "$CUR" = / ]; then CUR="/${PICK%/}"; else CUR="$CUR/${PICK%/}"; fi ;;
+        esac
+    done
+}
+
+ui_init 21 52
+trap 'ui_end' EXIT
+EXIT_MENU=0
+while [ "$EXIT_MENU" = 0 ]; do
+    get_location
+    N=$(clip_count)
+    if [ "$N" -gt 0 ]; then
+        case "$(clip_mode)" in cut) PASTE="Paste ($N item(s), move)" ;; *) PASTE="Paste ($N item(s))" ;; esac
+    else
+        PASTE="~Paste (clipboard empty)"
+    fi
+    printf '%s\n' \
+        "Open Terminal Here" \
+        "Open Files (mc) Here" \
+        "-" \
+        "New Folder..." \
+        "New Text File..." \
+        "-" \
+        "Cut..." \
+        "Copy..." \
+        "$PASTE" \
+        "-" \
+        "Change Location..." \
+        "Personalize..." \
+        "Display Settings..." \
+        "-" \
+        "Close" > /tmp/.hd_menu.$$
+    ui_list "Desktop" "Location: $LOC" " Click or Enter = choose, Esc = close" < /tmp/.hd_menu.$$ || { rm -f /tmp/.hd_menu.$$; break; }
+    CHOICE=$(sed -n "${UI_SEL}p" /tmp/.hd_menu.$$)
+    rm -f /tmp/.hd_menu.$$
+    case "$CHOICE" in
+        "Open Terminal Here")   spawn_twterm; EXIT_MENU=1 ;;
+        "Open Files (mc) Here") spawn_twterm /usr/local/bin/hamster-mc; EXIT_MENU=1 ;;
+        "New Folder...")        do_new_folder ;;
+        "New Text File...")     do_new_file ;;
+        "Cut...")               do_select cut ;;
+        "Copy...")              do_select copy ;;
+        Paste*)                 do_paste ;;
+        "Change Location...")   do_location ;;
+        "Personalize...")       ui_end; HAMSTER_EMBEDDED=1 /usr/local/bin/hamster-personalize; ui_init ;;
+        "Display Settings...")  ui_end; HAMSTER_EMBEDDED=1 /usr/local/bin/hamster-display; ui_init ;;
+        *)                      EXIT_MENU=1 ;;
+    esac
+done
+exit 0

@@ -1,0 +1,380 @@
+#!/bin/sh
+# Hamster Linux - ekran logowania z kafelkami uzytkownikow (profil + haslo).
+# Uruchamiany przez /usr/sbin/hamster-login (getty, jako root, na tty1).
+# Haslo sprawdzane wzgledem /etc/shadow (busybox mkpasswd), sesja startuje przez
+# "login -f" (ustawia HOME, grupy, wlasciciela terminala, uruchamia /etc/profile).
+# Klawiatura: strzalki/Tab, Enter, Esc. Mysz: klikniecie (raporty gpm na konsoli).
+. /usr/local/lib/hamster/ui.sh
+
+CONF=/etc/hamster/login.conf
+cget() { _v=$(sed -n "s/^$1=//p" "$CONF" 2>/dev/null | tail -n 1); grep -q "^$1=" "$CONF" 2>/dev/null && echo "$_v" || echo "$2"; }
+
+TITLE=$(cget TITLE "HAMSTER LINUX 1.1 (i486)")
+HINT=$(cget HINT "Default login: root (no password)")
+# domyslna podpowiedz nie klamie, gdy root ma juz haslo
+case "$HINT" in
+    "Default login: root (no password)")
+        [ -n "$(awk -F: '$1 == "root" { print $2 }' /etc/shadow)" ] && HINT="" ;;
+esac
+
+# kolory (paleta ekranu logowania ustawiona przez hamster-login):
+# 44 tlo panelu, 1;33 tytul, 37 tekst, 1;37 pola, 1;36 podpowiedz, 46 zaznaczenie
+C_BG="$(printf '\033[0;37;44m')"
+C_TITLE="$(printf '\033[0;1;33;44m')"
+C_TEXT="$(printf '\033[0;37;44m')"
+C_FIELD="$(printf '\033[0;1;37;40m')"
+C_HINT="$(printf '\033[0;1;36;44m')"
+C_SEL="$(printf '\033[0;30;46m')"
+C_ERR="$(printf '\033[0;1;31;44m')"
+
+at() { printf '\033[%d;%dH' "$1" "$2"; }
+
+# --- tlo ekranu: kolor (klasycznie), wzor albo obraz (login.conf: BGMODE, PATTERN,
+# PATFG, PATBG, PICTURE, PICFIT). Wzor/obraz zamieniany raz na sekwencje terminala
+# (hamster-media --render/--ansi) i zapamietany w /tmp; panel z kafelkami ma kolor tla.
+BGMODE=$(cget BGMODE solid)
+BGANS=/tmp/.hamster-login-bg.ans
+PANEL=0; PX0=1; PW=80
+prepare_background() {
+    PANEL=0
+    case "$BGMODE" in
+        pattern) _src="pattern:$(cget PATTERN medium):$(cget PATFG 9):$(cget PATBG 1)"; _mode=tile; _at=$(( $(cget PATBG 1) * 16 + 7 )) ;;
+        picture) _src=$(cget PICTURE ""); _mode=$(cget PICFIT fill); _at=$(( $(cget PATBG 0) * 16 + 7 ))
+                 [ -r "$_src" ] || return ;;
+        *) return ;;
+    esac
+    _key="$_src|$_mode|$_at|$UI_COLS|$UI_ROWS|$(ls -ln "$_src" 2>/dev/null | awk '{print $5, $6, $7, $8}')"
+    if [ ! -s "$BGANS" ] || [ "$(cat "$BGANS.key" 2>/dev/null)" != "$_key" ]; then
+        printf '\033[0m\033[2J\033[H Hamster Linux ...'
+        /usr/bin/hamster-media --render "$_src" /tmp/.hamster-login-bg.hpf "$UI_COLS" "$UI_ROWS" "$_mode" "$_at" 2>/dev/null &&
+            /usr/bin/hamster-media --ansi /tmp/.hamster-login-bg.hpf > "$BGANS" 2>/dev/null && echo "$_key" > "$BGANS.key" || { rm -f "$BGANS"; return; }
+    fi
+    PANEL=1
+}
+panel_geom() {
+    if [ "$PANEL" = 1 ]; then
+        # panel tylko tak szeroki, jak trzeba (reszta ekranu pokazuje tlo)
+        _inr=${NUSERS:-1}; [ "$_inr" -gt 5 ] && _inr=5
+        PW=$(( _inr * (TW + 1) + 5 )); [ "$PW" -lt 56 ] && PW=56
+        [ "$PW" -gt $((UI_COLS - 2)) ] && PW=$((UI_COLS - 2))
+        PX0=$(( (UI_COLS - PW) / 2 + 1 ))
+    else
+        PW=$UI_COLS; PX0=1
+    fi
+}
+fill_screen() {  # [ostatni wiersz panelu]
+    panel_geom
+    if [ "$PANEL" = 1 ]; then
+        printf '\033[0m\033[H'; cat "$BGANS"
+        _r=1; _last=${1:-$((UI_ROWS - 2))}
+        while [ "$_r" -le "$_last" ]; do at "$_r" "$PX0"; printf '%s%*s' "$C_BG" "$PW" ''; _r=$((_r + 1)); done
+    else
+        printf '%s\033[2J\033[H' "$C_BG"
+    fi
+}
+clear_row() { at "$1" "$PX0"; printf '%s%*s' "$C_BG" "$PW" ''; }
+center() {  # wiersz kolor tekst
+    clear_row "$1"
+    at "$1" $(( (UI_COLS - ${#3}) / 2 + 1 )); printf '%s%s' "$2" "$3"
+}
+
+# --- konta: root + uzytkownicy z UID >= 1000 i prawdziwa powloka ---
+load_users() {
+    USERS=$(awk -F: '($3 == 0 || $3 >= 1000) && $7 !~ /(nologin|false)$/ { print $1 }' /etc/passwd | head -n 10)
+    NUSERS=$(printf '%s\n' "$USERS" | grep -c .)
+    # awatary wczytane raz (szybsze odswiezanie ekranu na 486)
+    _n=1
+    for _u in $USERS; do
+        eval "AV_$_n=\$(prof_get \"\$_u\" AVATAR hamster); AC_$_n=\$(prof_get \"\$_u\" AVATAR_COLOR 3)"
+        _n=$((_n + 1))
+    done
+}
+user_n() { printf '%s\n' "$USERS" | sed -n "${1}p"; }
+user_home() { awk -F: -v u="$1" '$1 == u { print $6 }' /etc/passwd; }
+user_fullname() {
+    _g=$(awk -F: -v u="$1" '$1 == u { split($5, a, ","); print a[1] }' /etc/passwd)
+    [ -z "$_g" ] || [ "$_g" = "$1" ] && _g=""
+    echo "$_g"
+}
+# profil uzytkownika: ~/.hamster/profile (AVATAR=hamster|cat|owl, AVATAR_COLOR=1..7)
+prof_get() {  # uzytkownik klucz domyslna
+    _h=$(user_home "$1")
+    _v=$(sed -n "s/^$2=//p" "$_h/.hamster/profile" 2>/dev/null | tail -n 1)
+    [ -n "$_v" ] && echo "$_v" || echo "$3"
+}
+avatar_lines() {  # styl -> 3 linie po 7-9 znakow
+    case "$1" in
+        cat) printf '%s\n' ' /\_/\ ' '( o.o )' ' > ^ < ' ;;
+        owl) printf '%s\n' ' {o,o} ' ' /)__) ' ' -"-"- ' ;;
+        *)   printf '%s\n' '  (\_/) ' ' (='"'"'.'"'"'=)' ' (")_(")' ;;
+    esac
+}
+
+# kafelek: wiersz kolumna nr_uzytkownika zaznaczony(0/1)
+TW=13; TH=6
+draw_tile() {
+    _r=$1; _c=$2; _u=$(user_n "$3"); _sel=$4
+    eval "_st=\$AV_$3; _col=\$AC_$3"
+    case "$_col" in [1-7]) ;; *) _col=3 ;; esac
+    if [ "$_sel" = 1 ]; then _bc="$C_SEL"; _ac="$(printf '\033[0;30;46m')"; else _bc="$C_TEXT"; _ac="$(printf '\033[0;1;3%d;44m' "$_col")"; fi
+    at "$_r" "$_c"; printf '%s+-----------+' "$_bc"
+    _ln=1
+    avatar_lines "$_st" | while IFS= read -r _l; do
+        at $((_r + _ln)) "$_c"; printf '%s|%s%-11.11s%s|' "$_bc" "$_ac" " $_l" "$_bc"
+        _ln=$((_ln + 1))
+    done
+    _nm="$_u"; [ ${#_nm} -gt 11 ] && _nm=$(echo "$_nm" | cut -c1-11)
+    _pad=$(( (11 - ${#_nm}) / 2 ))
+    at $((_r + 4)) "$_c"; printf '%s|%*s%-*s|' "$_bc" "$_pad" '' $((11 - _pad)) "$_nm"
+    at $((_r + 5)) "$_c"; printf '%s+-----------+' "$_bc"
+}
+
+# przycisk: wiersz kolumna tekst zaznaczony
+draw_button() {
+    at "$1" "$2"
+    if [ "$4" = 1 ]; then printf '%s[ %s ]%s' "$C_SEL" "$3" "$C_BG"; else printf '%s[ %s ]' "$C_TEXT" "$3"; fi
+}
+
+draw_title() {
+    _w=44; _c=$(( (UI_COLS - _w) / 2 + 1 ))
+    _pad=$(( (_w - 2 - ${#TITLE}) / 2 ))
+    at 2 "$_c"; printf '%s+%s+' "$C_TEXT" "$(printf '%*s' $((_w - 2)) '' | tr ' ' '-')"
+    at 3 "$_c"; printf '%s|%s%*s%-*s%s|' "$C_TEXT" "$C_TITLE" "$_pad" '' $((_w - 2 - _pad)) "$TITLE" "$C_TEXT"
+    at 4 "$_c"; printf '%s+%s+' "$C_TEXT" "$(printf '%*s' $((_w - 2)) '' | tr ' ' '-')"
+}
+
+# --- ekran wyboru konta ---
+# elementy fokusu: 1..NUSERS kafelki, potem przyciski
+BTN_OTHER=$((0));
+tile_pos() {  # nr -> TR TC
+    _k=$(( $1 - 1 )); _per=5
+    _rowcount=$(( (NUSERS + _per - 1) / _per ))
+    _inrow=$NUSERS; [ "$_inrow" -gt "$_per" ] && _inrow=$_per
+    _x0=$(( (UI_COLS - _inrow * (TW + 1) + 1) / 2 + 1 ))
+    TR=$(( 8 + (_k / _per) * (TH + 1) ))
+    TC=$(( _x0 + (_k % _per) * (TW + 1) ))
+}
+BTN_ROW() { echo $(( 8 + ((NUSERS + 4) / 5) * (TH + 1) + 1 )); }
+
+draw_chooser() {
+    ui_size
+    [ "$1" = full ] && { fill_screen $(( $(BTN_ROW) + 3 )); draw_title; center 6 "$C_TEXT" "Choose your account:"; }
+    _i=1
+    while [ "$_i" -le "$NUSERS" ]; do
+        tile_pos "$_i"
+        draw_tile "$TR" "$TC" "$_i" "$( [ "$FOCUS" = "$_i" ] && echo 1 || echo 0)"
+        _i=$((_i + 1))
+    done
+    BR=$(BTN_ROW)
+    BX=$(( (UI_COLS - 50) / 2 + 1 ))
+    draw_button "$BR" "$BX" "Other user..." "$( [ "$FOCUS" = $((NUSERS + 1)) ] && echo 1 || echo 0)"
+    draw_button "$BR" $((BX + 22)) "Restart" "$( [ "$FOCUS" = $((NUSERS + 2)) ] && echo 1 || echo 0)"
+    draw_button "$BR" $((BX + 35)) "Shut down" "$( [ "$FOCUS" = $((NUSERS + 3)) ] && echo 1 || echo 0)"
+    if [ -n "$HINT" ]; then
+        center $((BR + 2)) "$C_HINT" "$HINT"
+    fi
+    at "$UI_ROWS" 1; printf '%s' "$C_BG"
+}
+
+# potwierdzenie restartu/wylaczenia w linii podpowiedzi: Enter/Y = tak, Esc/N = nie,
+# ponowne klikniecie tego samego przycisku = tak
+confirm() {  # pytanie numer_przycisku
+    _q="$1  [Y]es / [N]o"
+    center $(( $(BTN_ROW) + 2 )) "$C_ERR" "$_q"
+    at "$UI_ROWS" 1; printf '%s' "$C_BG"
+    while true; do
+        ui_key
+        case "$UI_KEY" in
+            ENTER) return 0 ;;
+            ESC) return 1 ;;
+            CHAR) case "$UI_CH" in y|Y|t|T) return 0 ;; n|N) return 1 ;; esac ;;
+            MOUSE) [ "$UI_MB" = 0 ] || continue
+                   [ "$(hit_chooser "$UI_MX" "$UI_MY")" = "$2" ] && return 0; return 1 ;;
+            *) return 1 ;;
+        esac
+    done
+}
+
+# klik -> element fokusu (0 = nic)
+hit_chooser() {  # x y
+    _i=1
+    while [ "$_i" -le "$NUSERS" ]; do
+        tile_pos "$_i"
+        if [ "$2" -ge "$TR" ] && [ "$2" -lt $((TR + TH)) ] && [ "$1" -ge "$TC" ] && [ "$1" -lt $((TC + TW)) ]; then echo "$_i"; return; fi
+        _i=$((_i + 1))
+    done
+    BR=$(BTN_ROW); BX=$(( (UI_COLS - 50) / 2 + 1 ))
+    if [ "$2" = "$BR" ]; then
+        [ "$1" -ge "$BX" ] && [ "$1" -lt $((BX + 17)) ] && { echo $((NUSERS + 1)); return; }
+        [ "$1" -ge $((BX + 22)) ] && [ "$1" -lt $((BX + 33)) ] && { echo $((NUSERS + 2)); return; }
+        [ "$1" -ge $((BX + 35)) ] && [ "$1" -lt $((BX + 48)) ] && { echo $((NUSERS + 3)); return; }
+    fi
+    echo 0
+}
+
+# --- sprawdzenie hasla ---
+check_password() {  # uzytkownik haslo -> 0 OK
+    _hash=$(awk -F: -v u="$1" '$1 == u { print $2 }' /etc/shadow)
+    grep -q "^$1:" /etc/passwd || return 1
+    case "$_hash" in
+        "") return 0 ;;                     # konto bez hasla
+        '!'*|'*'*) return 1 ;;              # konto zablokowane
+        '$1$'*|'$5$'*|'$6$'*)
+            _id=$(echo "$_hash" | cut -d'$' -f2); _salt=$(echo "$_hash" | cut -d'$' -f3)
+            case "$_id" in 1) _m=md5 ;; 5) _m=sha256 ;; *) _m=sha512 ;; esac
+            _calc=$(printf '%s\n' "$2" | mkpasswd -P 0 -m "$_m" -S "$_salt" 2>/dev/null) ;;
+        *)
+            _calc=$(printf '%s\n' "$2" | mkpasswd -P 0 -m des -S "$(echo "$_hash" | cut -c1-2)" 2>/dev/null) ;;
+    esac
+    [ -n "$_calc" ] && [ "$_calc" = "$_hash" ]
+}
+has_password() {
+    _hash=$(awk -F: -v u="$1" '$1 == u { print $2 }' /etc/shadow)
+    [ -n "$_hash" ]
+}
+
+start_session() {  # uzytkownik
+    stop_gpmrep
+    ui_end
+    printf '\033[0m\033[2J\033[H'
+    # serwer myszy z konfiguracja (przywraca tez rozmiar ekranu po poprzedniej sesji)
+    /etc/init.d/S45gpm restart >/dev/null 2>&1
+    # nazwe uzytkownika przekazujemy wrapperowi (/usr/sbin/hamster-login) przez fd 3;
+    # to on robi "exec login -f", zeby po wylogowaniu getty wrocil od razu do kafelkow
+    if { printf '%s\n' "$1" >&3; } 2>/dev/null; then
+        exit 0
+    fi
+    exec login -f "$1"
+}
+
+# --- ekran profilu: haslo ---
+# zwraca 0 = zalogowano (nie wraca), 1 = wstecz
+profile_screen() {  # uzytkownik
+    U="$1"; PW=""; MSG=""; PF=1   # PF: 1 pole hasla, 2 Log in, 3 Back
+    NEEDPW=1
+    # bez hasla tylko istniejace konto z pustym haslem (nie zdradzaj, czy konto istnieje)
+    grep -q "^$U:" /etc/passwd && ! has_password "$U" && NEEDPW=0
+    FN=$(user_fullname "$U")
+    full=1
+    while true; do
+        ui_size
+        PX=$(( (UI_COLS - 40) / 2 + 1 ))
+        if [ "$full" = 1 ]; then
+            fill_screen 19; draw_title
+            # duzy kafelek z awatarem
+            _st=$(prof_get "$U" AVATAR hamster); _col=$(prof_get "$U" AVATAR_COLOR 3)
+            case "$_col" in [1-7]) ;; *) _col=3 ;; esac
+            _ac="$(printf '\033[0;1;3%d;44m' "$_col")"
+            _ln=0
+            avatar_lines "$_st" | while IFS= read -r _l; do
+                at $((7 + _ln)) $(( (UI_COLS - 9) / 2 + 1 )); printf '%s%s' "$_ac" "$_l"
+                _ln=$((_ln + 1))
+            done
+            center 11 "$C_TITLE" "$U"
+            [ -n "$FN" ] && center 12 "$C_TEXT" "$FN"
+            full=0
+        fi
+        if [ "$NEEDPW" = 1 ]; then
+            at 14 "$PX"; printf '%sPassword: ' "$C_TEXT"
+            _stars=$(printf '%*s' ${#PW} '' | tr ' ' '*')
+            if [ "$PF" = 1 ]; then printf '%s[%-26.26s]' "$C_SEL" "$_stars"; else printf '%s[%-26.26s]' "$C_FIELD" "$_stars"; fi
+        else
+            at 14 "$PX"; printf '%s%-38s' "$C_HINT" "  No password - press Enter to log in"
+        fi
+        draw_button 16 $((PX + 6)) "Log in" "$( [ "$PF" = 2 ] && echo 1 || echo 0)"
+        draw_button 16 $((PX + 20)) "Back" "$( [ "$PF" = 3 ] && echo 1 || echo 0)"
+        center 18 "$C_ERR" "$MSG"
+        at "$UI_ROWS" 1; printf '%s' "$C_BG"
+        ui_key
+        ACT=""
+        case "$UI_KEY" in
+            ESC) return 1 ;;
+            ENTER) if [ "$PF" = 3 ]; then return 1; else ACT=login; fi ;;
+            TAB|DOWN|RIGHT) PF=$((PF + 1)); [ "$PF" -gt 3 ] && PF=1; [ "$NEEDPW" = 0 ] && [ "$PF" = 1 ] && PF=2 ;;
+            UP|LEFT) PF=$((PF - 1)); [ "$PF" -lt 1 ] && PF=3; [ "$NEEDPW" = 0 ] && [ "$PF" = 1 ] && PF=3 ;;
+            BKSP) [ "$PF" = 1 ] && PW="${PW%?}"; MSG="" ;;
+            SPACE) [ "$PF" = 1 ] && [ "$NEEDPW" = 1 ] && PW="$PW " ;;
+            CHAR) if [ "$PF" = 1 ] && [ "$NEEDPW" = 1 ]; then PW="$PW$UI_CH"; MSG=""; fi ;;
+            MOUSE)
+                if [ "$UI_MB" = 0 ]; then
+                    if [ "$UI_MY" = 14 ] && [ "$NEEDPW" = 1 ]; then PF=1
+                    elif [ "$UI_MY" = 16 ] && [ "$UI_MX" -ge $((PX + 6)) ] && [ "$UI_MX" -lt $((PX + 16)) ]; then ACT=login
+                    elif [ "$UI_MY" = 16 ] && [ "$UI_MX" -ge $((PX + 20)) ] && [ "$UI_MX" -lt $((PX + 28)) ]; then return 1
+                    fi
+                fi ;;
+        esac
+        if [ "$ACT" = login ]; then
+            if check_password "$U" "$PW"; then
+                PW=""; start_session "$U"
+            fi
+            PW=""; PF=1; [ "$NEEDPW" = 0 ] && PF=2
+            MSG="Wrong password. Try again."
+            # konto z listy kafelkow bez ustawionego hasla (np. po "adduser -D")
+            if echo " $USERS " | tr '\n' ' ' | grep -q " $U "; then
+                case "$(awk -F: -v u="$U" '$1 == u { print $2 }' /etc/shadow)" in
+                    '!'|'*'|'!!'|'!*') MSG="Account locked: no password set (use passwd)." ;;
+                esac
+            fi
+            sleep 2
+        fi
+    done
+}
+
+other_user() {
+    fill_screen 10; draw_title
+    ui_cooked
+    at 8 20; printf '%sUsername: %s' "$C_TEXT" "$C_FIELD"
+    IFS= read -r OU </dev/tty
+    ui_raw
+    [ -z "$OU" ] && return
+    case "$OU" in *[!a-zA-Z0-9._-]*) return ;; esac
+    profile_screen "$OU"
+}
+
+# --- start ---
+[ "$(id -u)" = 0 ] || { echo "hamster-greeter must run as root (from getty)"; exit 1; }
+ui_init
+# klikniecia mysza: gpm sam nie przekazuje ich programom na zwyklej konsoli,
+# robi to maly klient gpm (zrodlo: /usr/share/hamster/src/gpm-report.c)
+GPMREP=""
+_vc=$(tty 2>/dev/null | sed -n 's#^/dev/tty\([0-9][0-9]*\)$#\1#p')
+if [ -n "$_vc" ] && [ -x /usr/local/sbin/hamster-gpm-report ]; then
+    /usr/local/sbin/hamster-gpm-report "$_vc" </dev/null >/dev/null 2>&1 &
+    GPMREP=$!
+fi
+stop_gpmrep() { [ -n "$GPMREP" ] && kill "$GPMREP" 2>/dev/null; GPMREP=""; }
+trap 'stop_gpmrep; ui_end' EXIT
+load_users
+ui_size
+prepare_background
+FOCUS=1
+FULL=full
+while true; do
+    draw_chooser "$FULL"; FULL=""
+    ui_key
+    MAXF=$((NUSERS + 3)); ACT=0
+    case "$UI_KEY" in
+        RIGHT|TAB) FOCUS=$((FOCUS + 1)); [ "$FOCUS" -gt "$MAXF" ] && FOCUS=1 ;;
+        LEFT) FOCUS=$((FOCUS - 1)); [ "$FOCUS" -lt 1 ] && FOCUS=$MAXF ;;
+        DOWN) if [ "$FOCUS" -le "$NUSERS" ]; then
+                  if [ $((FOCUS + 5)) -le "$NUSERS" ]; then FOCUS=$((FOCUS + 5)); else FOCUS=$((NUSERS + 1)); fi
+              fi ;;
+        UP) if [ "$FOCUS" -gt "$NUSERS" ]; then FOCUS=1
+            elif [ "$FOCUS" -gt 5 ]; then FOCUS=$((FOCUS - 5)); fi ;;
+        ENTER|SPACE) ACT=$FOCUS ;;
+        MOUSE) [ "$UI_MB" = 0 ] && { _h=$(hit_chooser "$UI_MX" "$UI_MY"); [ "$_h" != 0 ] && { FOCUS=$_h; ACT=$_h; }; } ;;
+    esac
+    if [ "$ACT" -ge 1 ] 2>/dev/null; then
+        if [ "$ACT" -le "$NUSERS" ]; then
+            profile_screen "$(user_n "$ACT")"; FULL=full
+        elif [ "$ACT" = $((NUSERS + 1)) ]; then
+            other_user; FULL=full
+        elif [ "$ACT" = $((NUSERS + 2)) ]; then
+            confirm "Restart the computer?" "$ACT" && { ui_end; printf '\033[0m\033[2J\033[H'; stop_gpmrep; exec reboot; }
+            FULL=full
+        else
+            confirm "Shut down the computer?" "$ACT" && { ui_end; printf '\033[0m\033[2J\033[H'; stop_gpmrep; exec poweroff; }
+            FULL=full
+        fi
+    fi
+done

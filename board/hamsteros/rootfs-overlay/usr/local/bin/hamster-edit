@@ -1,0 +1,3 @@
+#!/bin/sh
+# Edytor dla menu pulpitu (plik w zmiennej HAMSTER_EDIT)
+exec /usr/bin/nano "${HAMSTER_EDIT:-$1}"

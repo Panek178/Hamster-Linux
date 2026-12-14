@@ -1,9 +1,21 @@
 #!/bin/sh
+# Serwer myszy w konsoli. Typ myszy ustawia instalator w /etc/hamster-mouse.conf:
+#   PS/2 / USB:  MOUSE_DEV=/dev/input/mice  MOUSE_TYPE=imps2 (domyslnie)
+#   szeregowa:   MOUSE_DEV=/dev/ttyS0       MOUSE_TYPE=ms
+MOUSE_DEV=/dev/input/mice
+MOUSE_TYPE=imps2
+[ -r /etc/hamster-mouse.conf ] && . /etc/hamster-mouse.conf
+
 case "$1" in
   start)
-    gpm -m /dev/input/mice -t imps2
+    gpm -m "$MOUSE_DEV" -t "$MOUSE_TYPE"
     ;;
   stop)
     killall gpm 2>/dev/null
+    ;;
+  restart)
+    killall gpm 2>/dev/null
+    usleep 200000
+    gpm -m "$MOUSE_DEV" -t "$MOUSE_TYPE"
     ;;
 esac

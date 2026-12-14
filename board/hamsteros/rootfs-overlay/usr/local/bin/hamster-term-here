@@ -1,0 +1,5 @@
+#!/bin/sh
+# Terminal w folderze pulpitu (Desktop > Terminal Here)
+LOC=$(sed -n 's/^LOCATION=//p' "$HOME/.hamster/desktop" 2>/dev/null | tail -n 1)
+[ -d "$LOC" ] || LOC="$HOME"
+cd "$LOC" && exec /bin/sh

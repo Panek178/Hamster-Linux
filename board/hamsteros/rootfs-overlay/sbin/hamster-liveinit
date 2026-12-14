@@ -14,9 +14,12 @@ if mount -t overlay overlay -o lowerdir=/,upperdir=/mnt/upper,workdir=/mnt/work 
     umount /proc
     cd /mnt/root || exit 1
     mount -t devtmpfs devtmpfs dev
-    # Stary root (plyta) zostaje zamontowany w /run/live/cd - overlay z niego czyta
-    mkdir -p run/live/cd
-    pivot_root . run/live/cd
+    # Stary root (plyta) zostaje zamontowany w /mnt/cdrom - overlay z niego czyta.
+    # (Nie w /run - na /run montowany jest pozniej tmpfs, ktory by go zaslonil.)
+    mkdir -p mnt/cdrom
+    pivot_root . mnt/cdrom
+    # devtmpfs zamontowany przez jadro na starym roocie nie jest juz potrzebny
+    umount -l /mnt/cdrom/dev 2>/dev/null
     exec chroot . /sbin/init <dev/console >dev/console 2>&1
 fi
 

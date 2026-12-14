@@ -1,1 +1,2 @@
 # Własne pakiety Hamster Linux
+source "$BR2_EXTERNAL_HAMSTEROS_PATH/package/hamster-apps/Config.in"

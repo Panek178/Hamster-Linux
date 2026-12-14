@@ -1,0 +1,211 @@
+#!/bin/sh
+# Hamster Linux - wyglad ekranu logowania (ustawienie dla calego systemu, tylko root).
+#   motyw, tlo (kolor, wzor albo obraz), tytul panelu, tekst podpowiedzi,
+#   kolory: tlo panelu, tytul, tekst, podpowiedz
+# Ustawienia: /etc/hamster/login.conf. Tytul i podpowiedz czyta program logowania
+# (/usr/sbin/hamster-login.bin, zrodlo: board/hamsteros/hamster-login.c),
+# kolory ustawia nakladka /usr/sbin/hamster-login przy kazdym wyswietleniu ekranu.
+. /usr/local/lib/hamster/ui.sh
+. /usr/local/lib/hamster/palette.sh
+
+CONF=/etc/hamster/login.conf
+DEF_TITLE="HAMSTER LINUX 1.1 (i486)"
+DEF_HINT="Default login: root (no password)"
+
+cget() { _v=$(sed -n "s/^$1=//p" "$CONF" 2>/dev/null | tail -n 1); grep -q "^$1=" "$CONF" 2>/dev/null && echo "$_v" || echo "$2"; }
+cset() {
+    mkdir -p /etc/hamster
+    touch "$CONF"
+    grep -v "^$1=" "$CONF" > "$CONF.tmp"; echo "$1=$2" >> "$CONF.tmp"; mv "$CONF.tmp" "$CONF"
+}
+
+cdel() { [ -f "$CONF" ] && { grep -v "^$1=" "$CONF" > "$CONF.tmp"; mv "$CONF.tmp" "$CONF"; }; }
+
+# zgodnosc ze starszymi skryptami: program logowania czyta login.conf sam
+[ "$1" = "--regenerate" ] && exit 0
+
+if [ "$(id -u)" != 0 ]; then
+    ui_init 16 58
+    ui_msg "Login Screen" "The login screen is shared by all users.\nOnly the administrator (root) can change it."
+    ui_end
+    exit 1
+fi
+
+color_name() {  # hex domyslna-nazwa
+    [ -z "$1" ] && { echo "$2"; return; }
+    _n=$( { pal_choices login; pal_choices light; } | awk -v h="$1" '$1 == h { $1 = ""; sub(/^ /, ""); print; exit }')
+    echo "${_n:-#$1}"
+}
+
+pick_color() {  # rodzaj(login|light) tytul klucz
+    pal_choices "$1" > /tmp/.hl.$$
+    cut -d' ' -f2- /tmp/.hl.$$ > /tmp/.hl2.$$
+    if ui_list "$2" "Shown on the login screen after log out" " Click or Enter = choose, Esc = back" < /tmp/.hl2.$$; then
+        cset "$3" "$(sed -n "${UI_SEL}p" /tmp/.hl.$$ | cut -d' ' -f1)"
+    fi
+    rm -f /tmp/.hl.$$ /tmp/.hl2.$$
+}
+
+edit_text() {  # klucz tytul maks domyslny
+    while true; do
+        ui_input "$2" "Max $3 plain ASCII characters, a single - hides it:" "$(cget "$1" "$4")" || return
+        case "$UI_TEXT" in
+            -) UI_TEXT="" ;;
+            *[!\ -~]*) ui_msg "$2" "Use only plain ASCII characters (no Polish letters)."; continue ;;
+        esac
+        if [ "${#UI_TEXT}" -gt "$3" ]; then ui_msg "$2" "Too long: ${#UI_TEXT} characters (max $3)."; continue; fi
+        cset "$1" "$UI_TEXT"
+        return
+    done
+}
+
+# ---- tlo ekranu logowania: kolor, wzor (jak tapety pulpitu) albo obraz ----
+vga_name() {
+    case "$1" in
+        0) echo Black ;; 1) echo Blue ;; 2) echo Green ;; 3) echo Cyan ;; 4) echo Red ;; 5) echo Magenta ;;
+        6) echo Brown ;; 7) echo "Light gray" ;; 8) echo "Dark gray" ;; 9) echo "Light blue" ;; 10) echo "Light green" ;;
+        11) echo "Light cyan" ;; 12) echo "Light red" ;; 13) echo Pink ;; 14) echo Yellow ;; *) echo White ;;
+    esac
+}
+pat_name() {
+    case "$1" in
+        light) echo "Light shade" ;; medium) echo "Medium shade" ;; dark) echo "Dark shade" ;; solid) echo "Solid color" ;;
+        dots) echo "Dots" ;; hamster) echo "Hamsters" ;; grid) echo "Grid" ;; bricks) echo "Bricks" ;; *) echo "$1" ;;
+    esac
+}
+mode_name() { case "$1" in pattern) echo "Pattern" ;; picture) echo "Picture" ;; *) echo "Solid color (classic)" ;; esac; }
+fit_name() { case "$1" in fit) echo "Fit to screen" ;; center) echo "Center" ;; tile) echo "Tile" ;; *) echo "Fill the screen" ;; esac; }
+
+pick_opt() {  # tytul podtytul wartosc:etykieta... -> PICKED
+    _t="$1"; _s="$2"; shift 2; PICKED=""
+    for _o in "$@"; do echo "${_o#*:}"; done > /tmp/.hl_o.$$
+    if ui_list "$_t" "$_s" " Click or Enter = choose, Esc = back" < /tmp/.hl_o.$$; then
+        shift $((UI_SEL - 1)); PICKED="${1%%:*}"
+    fi
+    rm -f /tmp/.hl_o.$$
+}
+pick_vga() {  # tytul klucz maks(7|15)
+    _l=""; _i=0
+    while [ "$_i" -le "$3" ]; do _l="$_l $_i:$(vga_name $_i | tr ' ' '_')"; _i=$((_i + 1)); done
+    # shellcheck disable=SC2086
+    set -- "$1" "$2" $_l
+    _t="$1"; _k="$2"; shift 2
+    for _o in "$@"; do echo "${_o#*:}" | tr '_' ' '; done > /tmp/.hl_o.$$
+    if ui_list "$_t" "Shown on the login screen" " Click or Enter = choose, Esc = back" < /tmp/.hl_o.$$; then
+        cset "$_k" $((UI_SEL - 1))
+    fi
+    rm -f /tmp/.hl_o.$$
+}
+
+set_picture() {  # plik -> kopia w /etc/hamster (dostepna przed zalogowaniem)
+    _e=$(echo "${1##*.}" | tr 'A-Z' 'a-z')
+    case "$_e" in bmp|hpf|hvf|mp4|m4v|mov) ;; *) ui_msg "Login Picture" "Use a .bmp, .hpf, .hvf or .mp4 file."; return 1 ;; esac
+    rm -f /etc/hamster/login-picture.*
+    if ! cp "$1" "/etc/hamster/login-picture.$_e" 2>/dev/null; then ui_msg "Login Picture" "Could not copy the picture."; return 1; fi
+    cset PICTURE "/etc/hamster/login-picture.$_e"
+    cset BGMODE picture
+}
+
+# motywy: kolory panelu + tlo
+apply_theme() {
+    for k in BG TITLEC TEXT HINTC BGMODE PATTERN PATFG PATBG PICFIT PICTURE; do cdel "$k"; done
+    rm -f /etc/hamster/login-picture.*
+    case "$1" in
+        classic) cset BGMODE solid ;;
+        night)   cset BG 000000; cset TITLEC 55ffff; cset TEXT aaaaaa; cset HINTC ffff55
+                 cset BGMODE pattern; cset PATTERN dots; cset PATFG 8; cset PATBG 0 ;;
+        forest)  cset BG 005000; cset TITLEC ffff55; cset TEXT ffffff; cset HINTC 55ff55
+                 cset BGMODE pattern; cset PATTERN medium; cset PATFG 10; cset PATBG 2 ;;
+        hamster) cset BG 805000; cset TITLEC ffff55; cset TEXT ffffff; cset HINTC ffb000
+                 cset BGMODE pattern; cset PATTERN hamster; cset PATFG 14; cset PATBG 6 ;;
+        bricks)  cset BG 780000; cset TITLEC ffff55; cset TEXT ffffff; cset HINTC ff5555
+                 cset BGMODE pattern; cset PATTERN bricks; cset PATFG 12; cset PATBG 4 ;;
+        purple)  cset BG 50007a; cset TITLEC ff55ff; cset TEXT ffffff; cset HINTC 55ffff
+                 cset BGMODE pattern; cset PATTERN grid; cset PATFG 13; cset PATBG 5 ;;
+        sunset)  cset TITLEC ffb000; cset TEXT ffffff; cset HINTC ffff55; cset PATBG 0; cset PICFIT fill
+                 set_picture /usr/share/hamster/samples/sunset.bmp ;;
+        meadow)  cset TITLEC ffff55; cset PATBG 1; cset PICFIT center
+                 set_picture /usr/share/hamster/samples/hamster.hpf ;;
+    esac
+    cset THEME "$1"
+}
+theme_name() {
+    case "$1" in
+        night) echo "Night (dots)" ;; forest) echo "Forest" ;; hamster) echo "Hamsters" ;; bricks) echo "Red bricks" ;;
+        purple) echo "Purple grid" ;; sunset) echo "Sunset (picture)" ;; meadow) echo "Hamster meadow (picture)" ;;
+        classic) echo "Classic blue" ;; *) echo "Custom" ;;
+    esac
+}
+
+menu_bg() {
+    while true; do
+        _m=$(cget BGMODE solid); _p=$(cget PICTURE "")
+        printf '%s\n' \
+            "Background:          $(mode_name "$_m")" \
+            "Pattern:             $(pat_name "$(cget PATTERN medium)")" \
+            "Background color:    $(vga_name "$(cget PATBG 1)")" \
+            "Pattern font color:  $(vga_name "$(cget PATFG 9)")" \
+            "-" \
+            "Picture:             ${_p:+${_p##*/}}${_p:-(none)}" \
+            "Picture position:    $(fit_name "$(cget PICFIT fill)")" \
+            "-" \
+            "Back" > /tmp/.hl_bg.$$
+        ui_list "Login Background" "Behind the panel with the user buttons" " Click or Enter = change, Esc = back" < /tmp/.hl_bg.$$ || break
+        case "$UI_SEL" in
+            1) pick_opt "Login Background" "What fills the screen" "solid:Solid color (classic)" "pattern:Pattern" "picture:Picture"
+               [ -n "$PICKED" ] && cset BGMODE "$PICKED"
+               [ "$PICKED" = picture ] && [ -z "$(cget PICTURE '')" ] && set_picture /usr/share/hamster/samples/sunset.bmp ;;
+            2) pick_opt "Login Pattern" "Like the desktop wallpapers" "light:Light shade" "medium:Medium shade" "dark:Dark shade" \
+                   "dots:Dots" "hamster:Hamsters" "grid:Grid" "bricks:Bricks" "solid:Solid color"
+               [ -n "$PICKED" ] && { cset PATTERN "$PICKED"; cset BGMODE pattern; } ;;
+            3) pick_vga "Background Color" PATBG 7 ;;
+            4) pick_vga "Pattern Font Color" PATFG 15 ;;
+            6) ui_end
+               _f=$(/usr/bin/hamster-media --pick "bmp hpf hvf mp4" "Login picture (.bmp .hpf .hvf .mp4)")
+               ui_init
+               [ -n "$_f" ] && set_picture "$_f" ;;
+            7) pick_opt "Picture Position" "On the login screen" "fill:Fill the screen" "fit:Fit to screen" "center:Center (real size)" "tile:Tile"
+               [ -n "$PICKED" ] && cset PICFIT "$PICKED" ;;
+            *) break ;;
+        esac
+        cset THEME custom
+    done
+    rm -f /tmp/.hl_bg.$$
+}
+
+ui_init 20 58
+trap 'ui_end' EXIT
+while true; do
+    T=$(cget TITLE "$DEF_TITLE"); H=$(cget HINT "$DEF_HINT")
+    printf '%s\n' \
+        "Style:        $( [ "$(cget STYLE profiles)" = classic ] && echo 'Classic (type user name)' || echo 'User buttons (profiles)')" \
+        "Theme:        $(theme_name "$(cget THEME classic)")" \
+        "Background:   $(mode_name "$(cget BGMODE solid)")..." \
+        "Title:        $T" \
+        "Hint:         ${H:-(hidden)}" \
+        "Panel color:  $(color_name "$(cget BG '')" 'Blue (standard)')" \
+        "Title color:  $(color_name "$(cget TITLEC '')" 'Yellow (standard)')" \
+        "Text color:   $(color_name "$(cget TEXT '')" 'Light gray (standard)')" \
+        "Hint color:   $(color_name "$(cget HINTC '')" 'Light cyan (standard)')" \
+        "-" \
+        "Restore defaults" \
+        "Back" > /tmp/.hl_main.$$
+    ui_list "Login Screen" "For all users - see it after Log Out" " Click or Enter = change, Esc = back" < /tmp/.hl_main.$$ || break
+    case "$UI_SEL" in
+        1) if [ "$(cget STYLE profiles)" = classic ]; then cset STYLE profiles; else cset STYLE classic; fi ;;
+        2) pick_opt "Login Theme" "Colors and background together" "classic:Classic blue" "night:Night (dots)" \
+               "forest:Forest" "hamster:Hamsters" "bricks:Red bricks" "purple:Purple grid" "sunset:Sunset (picture)" "meadow:Hamster meadow (picture)"
+           [ -n "$PICKED" ] && apply_theme "$PICKED" ;;
+        3) menu_bg ;;
+        4) edit_text TITLE "Login Screen Title" 40 "$DEF_TITLE" ;;
+        5) edit_text HINT "Login Screen Hint" 33 "$DEF_HINT" ;;
+        6) pick_color login "Panel Color" BG ;;
+        7) pick_color light "Title Color" TITLEC ;;
+        8) pick_color light "Text Color" TEXT ;;
+        9) pick_color light "Hint Color" HINTC ;;
+        11) rm -f "$CONF" /etc/hamster/login-picture.*; ui_msg "Login Screen" "Defaults restored." ;;
+        *) break ;;
+    esac
+done
+rm -f /tmp/.hl_main.$$
+exit 0

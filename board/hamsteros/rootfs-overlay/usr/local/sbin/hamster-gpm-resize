@@ -1,0 +1,5 @@
+#!/bin/sh
+# Powiadom gpm (serwer myszy) o zmianie rozmiaru ekranu - po zmianie rozdzielczosci
+# kursor moze wtedy dojsc do nowych krawedzi. Uruchamiane przez sudo (bez hasla).
+killall -WINCH gpm 2>/dev/null
+exit 0

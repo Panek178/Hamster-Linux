@@ -1,19 +1,63 @@
 export PATH="/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin"
 export HOME="$(eval echo ~$USER)"
 
-if [ "$(tty)" = "/dev/tty1" ] && [ ! -f /tmp/.textmode ]; then
+for i in /etc/profile.d/*.sh; do [ -r "$i" ] && . "$i"; done
+unset i
+
+# Pulpit/kreator tylko dla interaktywnej powloki logowania na tty1
+# (nie dla skryptow, ktore wczytuja /etc/profile, np. system.twenvrc.sh)
+case "$-" in *i*) HAMSTER_INTERACTIVE=1 ;; *) HAMSTER_INTERACTIVE= ;; esac
+
+if [ -n "$HAMSTER_INTERACTIVE" ] && [ -z "$TWDISPLAY" ] && [ "$(tty)" = "/dev/tty1" ] && [ ! -f /tmp/.textmode ]; then
     # Jesli system nie jest jeszcze zainstalowany na dysku, uruchom kreator instalacji
     if [ ! -f /etc/.installed ] && [ ! -f /tmp/.hamster-live ] && [ "$USER" = "root" ]; then
         /usr/local/bin/hamster-install
     fi
 
-    twin
+    # ustawienia ekranu uzytkownika (czcionka/rozdzielczosc, paleta) i nowe okno powitalne
+    /usr/local/bin/hamster-display --apply 2>/dev/null
+    rm -f "/tmp/.hamster-welcome-$(id -u)"
+
+    # Bez dzialajacego gpm (np. brak myszy szeregowej) twin pytalby o zgode na start
+    # bez myszy i po 10 s wylogowal uzytkownika - startujemy wtedy od razu bez myszy (sterowanie klawiatura).
+    # gpm przy zlym urzadzeniu startuje i po chwili konczy dzialanie - sprawdz,
+    # czy faktycznie dziala (proces + gniazdo /dev/gpmctl), zanim uzyjemy myszy.
+    GPM_OK=
+    for i in 1 2 3; do
+        sleep 1
+        if pidof gpm >/dev/null 2>&1 && [ -S /dev/gpmctl ]; then GPM_OK=1; break; fi
+    done
+    # Twin pyta konsole o typ (ESC [ c) i z odpowiedzi wnioskuje, czy jest UTF-8. Jesli w buforze
+    # klawiatury czeka cos innego (klawisz, raport myszy z ekranu logowania) albo odpowiedz sie
+    # spozni, twin przechodzi na ASCII i zamiast kratek (polbloki) rysuje znaki " _ # (tapety, Media, ramki okien).
+    # Dlatego: wyczysc bufor wejscia i wymus UTF-8 (konsola Linuksa zawsze go obsluguje).
+    _st=$(stty -g 2>/dev/null)
+    stty -icanon -echo min 0 time 1 2>/dev/null
+    dd of=/dev/null bs=64 count=40 2>/dev/null
+    [ -n "$_st" ] && stty "$_st" 2>/dev/null
+    unset _st
+    TW_START=$(cut -d. -f1 /proc/uptime)
+    if [ -n "$GPM_OK" ]; then
+        twin -hw=tty,utf8
+    else
+        # brak gpm: wymuszony sterownik xterm - twin startuje bez pytania (obsluga klawiatura, menu F12)
+        twin -hw=tty,utf8,mouse=xterm
+    fi
+    TW_TIME=$(( $(cut -d. -f1 /proc/uptime) - TW_START ))
+    # Pulpit padl od razu - zostan w trybie tekstowym zamiast wylogowywac
+    [ "$TW_TIME" -lt 15 ] && [ ! -f /tmp/.textmode ] && touch /tmp/.textmode && echo "Desktop (twin) failed to start."
+    unset TW_START TW_TIME GPM_OK i
     if [ -f /tmp/.textmode ]; then
         rm -f /tmp/.textmode
         clear
-        echo "Hamster Linux 1.0 - Text Mode Shell ($USER)"
+        echo "Hamster Linux 1.1 - Text Mode Shell ($USER)"
         echo "Type 'twin' to start desktop or 'exit' to return to login screen."
+        # 'twin' bez opcji: zawsze z UTF-8 (patrz wyzej)
+        twin() { if [ $# -eq 0 ]; then command twin -hw=tty,utf8; else command twin "$@"; fi; }
     else
+        # wylogowanie: standardowy ekran (czcionka, paleta) dla ekranu logowania
+        /usr/local/bin/hamster-display --reset 2>/dev/null
         exit 0
     fi
 fi
+unset HAMSTER_INTERACTIVE

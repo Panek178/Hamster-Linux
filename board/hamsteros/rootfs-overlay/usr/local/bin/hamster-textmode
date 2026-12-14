@@ -1,3 +1,5 @@
 #!/bin/sh
+# Zamknij pulpit i wroc do powloki tekstowej na tty1 (obsluga w /etc/profile).
 touch /tmp/.textmode
-killall twin
+# proces serwera twin nazywa sie twin_server (/usr/bin/twin to tylko wrapper)
+killall twin_server twin 2>/dev/null

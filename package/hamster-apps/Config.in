@@ -1,0 +1,31 @@
+config BR2_PACKAGE_HAMSTER_APPS
+	bool "hamster-apps"
+	depends on BR2_PACKAGE_TWIN
+	help
+	  Hamster Linux programs written in C:
+	   - media, draw, hfm (one binary, hamster-media): picture and
+	     film viewer, drawing program and stop-motion Film Maker
+	     for text mode (.bmp, .hpf, .hvf, optionally .mp4),
+	   - hamster-setbg: sets a picture as the twin desktop
+	     background (libTw client),
+	   - hamster-gpm-report: passes gpm mouse clicks to text
+	     programs on the bare console (login screen).
+
+if BR2_PACKAGE_HAMSTER_APPS
+
+config BR2_PACKAGE_HAMSTER_APPS_MP4
+	bool "MP4 support (FFmpeg)"
+	default y
+	depends on BR2_PACKAGE_FFMPEG_ARCH_SUPPORTS
+	depends on BR2_TOOLCHAIN_HAS_THREADS # ffmpeg
+	select BR2_PACKAGE_FFMPEG
+	help
+	  Play H.264 / MPEG-4 .mp4 films in Media and save films from
+	  Film Maker as MPEG-4 .mp4. Uses the FFmpeg libraries
+	  (avformat, avcodec, avutil). Configure FFmpeg small, see
+	  configs/hamsteros_i486_defconfig.
+
+endif
+
+comment "hamster-apps needs twin"
+	depends on !BR2_PACKAGE_TWIN

@@ -26,11 +26,18 @@ if id "$USERNAME" >/dev/null 2>&1; then
     exit 1
 fi
 
-adduser -s /bin/sh "$USERNAME"
+mkdir -p /home
+adduser -s /bin/sh -h "/home/$USERNAME" "$USERNAME"
 
 if [ $? -eq 0 ]; then
-    addgroup "$USERNAME" tty 2>/dev/null
-    addgroup "$USERNAME" input 2>/dev/null
+    # busybox addgroup nie ma formy "addgroup USER GROUP" - dopisz do /etc/group
+    for GRP in tty input; do
+        awk -F: -v OFS=: -v g="$GRP" -v u="$USERNAME" '
+            $1 == g { n = split($4, a, ","); f = 0
+                      for (i = 1; i <= n; i++) if (a[i] == u) f = 1
+                      if (!f) $4 = ($4 == "" ? u : $4 "," u) }
+            { print }' /etc/group > /etc/group.tmp && cat /etc/group.tmp > /etc/group && rm -f /etc/group.tmp
+    done
     USER_HOME="/home/$USERNAME"
     mkdir -p "$USER_HOME"
     cp -f /etc/skel/.twinrc "$USER_HOME/.twinrc"

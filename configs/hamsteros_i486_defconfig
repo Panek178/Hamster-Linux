@@ -32,6 +32,27 @@ BR2_PACKAGE_HTOP=y
 BR2_PACKAGE_UTIL_LINUX_LIBBLKID=y
 BR2_PACKAGE_MC=y
 BR2_PACKAGE_NANO=y
+# Certyfikaty dla Lynx (https)
+BR2_PACKAGE_CA_CERTIFICATES=y
+# Media / Draw / Film Maker, tapety z obrazow (hamster-setbg), klikniecia myszy na ekranie logowania
+BR2_PACKAGE_HAMSTER_APPS=y
+BR2_PACKAGE_HAMSTER_APPS_MP4=y
+# FFmpeg tylko do MP4 w Media/Film Maker: H.264 i MPEG-4, bez programow, filtrow i wielowatkowosci
+# (16 MB RAM, i486 bez MMX)
+BR2_PACKAGE_FFMPEG=y
+# BR2_PACKAGE_FFMPEG_FFMPEG is not set
+# BR2_PACKAGE_FFMPEG_SWSCALE is not set
+BR2_PACKAGE_FFMPEG_ENCODERS="mpeg4"
+BR2_PACKAGE_FFMPEG_DECODERS="h264 mpeg4"
+BR2_PACKAGE_FFMPEG_MUXERS="mp4"
+BR2_PACKAGE_FFMPEG_DEMUXERS="mov"
+BR2_PACKAGE_FFMPEG_PARSERS="h264 mpeg4video"
+BR2_PACKAGE_FFMPEG_BSFS=""
+BR2_PACKAGE_FFMPEG_PROTOCOLS="file"
+BR2_PACKAGE_FFMPEG_FILTERS=""
+# BR2_PACKAGE_FFMPEG_INDEVS is not set
+# BR2_PACKAGE_FFMPEG_OUTDEVS is not set
+BR2_PACKAGE_FFMPEG_EXTRACONF="--enable-small --disable-avfilter --disable-avdevice --disable-swresample --disable-network --disable-inline-asm --disable-runtime-cpudetect --disable-pthreads --disable-debug"
 BR2_TARGET_ROOTFS_CPIO_GZIP=y
 BR2_TARGET_ROOTFS_EXT2=y
 BR2_TARGET_ROOTFS_ISO9660=y

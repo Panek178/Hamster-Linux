@@ -1,3 +1,8 @@
 #!/bin/sh
+# Okno powitalne przy starcie pulpitu. Po "Reload Desktop" nie otwiera sie ponownie
+# (znacznik usuwa /etc/profile przy kazdym logowaniu).
+M="/tmp/.hamster-welcome-$(id -u)"
+[ -f "$M" ] && exit 0
+touch "$M"
 neofetch
 exec /bin/sh
