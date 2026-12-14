@@ -1,0 +1,3 @@
+#!/bin/sh
+# Pozycja "Install to Disk" w menu pulpitu - instalator bez ekranu wyboru Live/Install
+exec /usr/local/bin/hamster-install --install

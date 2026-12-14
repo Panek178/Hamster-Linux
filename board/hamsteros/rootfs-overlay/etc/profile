@@ -1,0 +1,19 @@
+export PATH="/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin"
+export HOME="$(eval echo ~$USER)"
+
+if [ "$(tty)" = "/dev/tty1" ] && [ ! -f /tmp/.textmode ]; then
+    # Jesli system nie jest jeszcze zainstalowany na dysku, uruchom kreator instalacji
+    if [ ! -f /etc/.installed ] && [ ! -f /tmp/.hamster-live ] && [ "$USER" = "root" ]; then
+        /usr/local/bin/hamster-install
+    fi
+
+    twin
+    if [ -f /tmp/.textmode ]; then
+        rm -f /tmp/.textmode
+        clear
+        echo "Hamster Linux 1.0 - Text Mode Shell ($USER)"
+        echo "Type 'twin' to start desktop or 'exit' to return to login screen."
+    else
+        exit 0
+    fi
+fi

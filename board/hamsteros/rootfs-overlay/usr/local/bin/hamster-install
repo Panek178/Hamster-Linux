@@ -1,0 +1,423 @@
+#!/bin/sh
+
+draw_header() {
+    STEP="$1"
+    TITLE="$2"
+    printf "\033[0m\033[44m\033[2J\033[H"
+    printf "\033[1;33;44m+----------------------------------------------------------------------+\n"
+    printf "|  HAMSTER LINUX 1.0 SETUP (i486-i686)             %-18s  |\n" "$STEP"
+    printf "+----------------------------------------------------------------------+\033[0;37;44m\n"
+    printf "\033[1;37;44m  >> %s\033[0;37;44m\n" "$TITLE"
+    printf "------------------------------------------------------------------------\n\n"
+}
+
+draw_footer() {
+    printf "\n\033[1;36;44m------------------------------------------------------------------------\n"
+    printf "  %s\033[0;37;44m\n" "$1"
+}
+
+if [ "$(id -u)" -ne 0 ]; then
+    clear
+    echo "ERROR: Setup must be run as root!"
+    read -p "Press Enter to exit..." _
+    exit 1
+fi
+
+ROOT_DEV=$(awk '$2 == "/" {print $1}' /proc/mounts | head -n 1)
+
+# STEP 0: LIVE CD OR INSTALL
+# Pomijane w instalatorze z dyskietek (brak pulpitu - nie ma czego uruchomic "na zywo")
+# oraz gdy instalator wywolano z menu pulpitu (--install).
+if [ "$1" != "--install" ] && command -v twin >/dev/null 2>&1; then
+    draw_header "Welcome" "Hamster Linux 1.0"
+    cat << 'TXT'
+  What would you like to do?
+
+    1) Try Hamster Linux (Live CD)
+       Run the system straight from the CD. Nothing is written to your
+       hard disk; changes are lost when you power off.
+       You can install later from the menu: Hamster Linux > Install to Disk.
+
+    2) Install Hamster Linux to hard disk
+TXT
+    draw_footer "Choose [1-2] (default 1) and press [ENTER]: "
+    read MODE_OPT
+    case "$MODE_OPT" in
+        2) ;;
+        *)
+            # Zapamietaj wybor do konca sesji (tmpfs) - bez pytania przy kolejnym logowaniu
+            touch /tmp/.hamster-live
+            exit 0
+            ;;
+    esac
+fi
+
+if [ -f /etc/.installed ]; then
+    draw_header "Notice" "Hamster Linux is already installed"
+    echo "  This system is already running from a hard disk installation."
+    echo ""
+    printf "  Install again to another (or the same) disk? [y/N]: "
+    read AGAIN
+    case "$AGAIN" in
+        y|Y|yes|YES) ;;
+        *) exit 0 ;;
+    esac
+fi
+
+# STEP 1: WELCOME
+draw_header "Step 1 of 6" "Welcome to Hamster Linux 1.0 Setup"
+cat << 'TXT'
+  Welcome to the Hamster Linux 1.0 installation wizard!
+
+  This lightweight operating system is designed for classic x86 PCs
+  (i486, Pentium, K6, Athlon, and i686) with minimal RAM and disk space.
+
+  The wizard will guide you through:
+    1. Disk selection, source media & partitioning (ext2 + optional swap)
+    2. Network configuration (DHCP, Static IP, or Offline)
+    3. Legacy hardware drivers (ISA network cards, Serial/PS2 mouse)
+    4. Hostname, root password & user account setup
+    5. System installation & bootloader configuration
+TXT
+draw_footer "Press [ENTER] to start installation or [Ctrl+C] to abort..."
+read _
+
+# STEP 2: DISK, SOURCE & PARTITIONING
+while true; do
+    draw_header "Step 2 of 6" "Disk Selection, Source & Partitioning"
+    echo "  Available storage devices:"
+    echo ""
+    FOUND_DISK=0
+    for dev in /sys/block/sd* /sys/block/hd* /sys/block/vd*; do
+        [ -e "$dev" ] || continue
+        name=$(basename "$dev")
+        ro=$(cat "$dev/ro" 2>/dev/null)
+        [ "$ro" = "1" ] && continue
+        sectors=$(cat "$dev/size" 2>/dev/null)
+        mb=$((sectors / 2048))
+        model=$(cat "$dev/device/model" 2>/dev/null | tr -s ' ')
+        printf "    * /dev/%-6s  (%6d MB)  %s\n" "$name" "$mb" "$model"
+        FOUND_DISK=1
+    done
+
+    if [ "$FOUND_DISK" -eq 0 ]; then
+        echo "    [!] No writable hard disks detected!"
+    fi
+
+    echo ""
+    printf "  Enter target disk name (e.g. sda, hda, vda): "
+    read DISK_NAME
+    DISK="/dev/$DISK_NAME"
+
+    if [ -n "$DISK_NAME" ] && [ -b "$DISK" ]; then
+        case "$ROOT_DEV" in
+            "${DISK}"*)
+                echo ""
+                echo "  [!] ERROR: $DISK is currently mounted as root (/)!"
+                echo "  [!] Boot from the Live CD (.iso) or Floppy and install to a separate disk."
+                sleep 3
+                continue
+                ;;
+        esac
+        break
+    fi
+    echo ""
+    echo "  [!] Invalid device '$DISK'. Try again."
+    sleep 1
+done
+
+echo ""
+printf "  Create a 64 MB SWAP partition (recommended for low RAM)? [y/N]: "
+read SWAP_ANS
+case "$SWAP_ANS" in
+    y|Y|yes|YES) USE_SWAP="yes" ;;
+    *) USE_SWAP="no" ;;
+esac
+
+echo ""
+echo "  Select installation source:"
+echo "    1) Live CD / RAM (default)"
+echo "    2) Multi-Floppy Disk Set (/dev/fd0)"
+printf "  Choose source [1-2] (default 1): "
+read SRC_OPT
+[ -z "$SRC_OPT" ] && SRC_OPT="1"
+
+# STEP 3: NETWORK CONFIGURATION
+draw_header "Step 3 of 6" "Network Configuration"
+echo "  Select how this computer connects to the network:"
+echo ""
+echo "    1) Automatic DHCP (Recommended for Ethernet / QEMU / LAN)"
+echo "    2) Manual Static IP address"
+echo "    3) Offline / No network card"
+echo ""
+printf "  Choose option [1-3] (default 1): "
+read NET_OPT
+[ -z "$NET_OPT" ] && NET_OPT="1"
+
+if [ "$NET_OPT" = "2" ]; then
+    echo ""
+    printf "  Interface name (default eth0): "
+    read NET_IFACE
+    [ -z "$NET_IFACE" ] && NET_IFACE="eth0"
+    printf "  IP Address with mask (e.g. 192.168.1.50/24): "
+    read NET_IP
+    printf "  Default Gateway (e.g. 192.168.1.1): "
+    read NET_GW
+    printf "  DNS Server (default 1.1.1.1): "
+    read NET_DNS
+    [ -z "$NET_DNS" ] && NET_DNS="1.1.1.1"
+fi
+
+# STEP 4: LEGACY HARDWARE DRIVERS
+draw_header "Step 4 of 6" "Legacy Hardware & Mouse Drivers"
+echo "  Select Mouse Type:"
+echo "    1) PS/2 or USB Mouse (Standard / QEMU) [default]"
+echo "    2) Serial Mouse on COM1 (/dev/ttyS0)"
+echo "    3) Serial Mouse on COM2 (/dev/ttyS1)"
+printf "  Choose mouse [1-3] (default 1): "
+read MOUSE_OPT
+[ -z "$MOUSE_OPT" ] && MOUSE_OPT="1"
+
+echo ""
+echo "  Select Legacy ISA Network Card Driver (if needed):"
+echo "    1) None / Auto-detect PCI card [default]"
+echo "    2) NE2000 ISA compatible (io=0x300)"
+echo "    3) 3Com EtherLink III 3C509 ISA"
+printf "  Choose ISA driver [1-3] (default 1): "
+read ISA_OPT
+[ -z "$ISA_OPT" ] && ISA_OPT="1"
+
+# STEP 5: HOSTNAME, ROOT PASSWORD & USER ACCOUNT
+draw_header "Step 5 of 6" "System Identity & User Accounts"
+printf "  Enter computer hostname (default hamster): "
+read HOST_NAME
+[ -z "$HOST_NAME" ] && HOST_NAME="hamster"
+
+echo ""
+printf "  Set a password for 'root' administrator? [y/N]: "
+read SET_ROOT_PW
+case "$SET_ROOT_PW" in
+    y|Y|yes|YES) SET_ROOT_PW="yes" ;;
+    *) SET_ROOT_PW="no" ;;
+esac
+
+echo ""
+printf "  Create a regular user account now? (leave empty to skip): "
+read NEW_USER
+
+# STEP 6: SUMMARY & CONFIRMATION
+draw_header "Step 6 of 6" "Summary & Installation"
+echo "  Please review your installation settings:"
+echo ""
+echo "    Target Disk:    $DISK (ALL DATA WILL BE ERASED!)"
+echo "    Install Source: Option $SRC_OPT"
+echo "    Swap Partition: $USE_SWAP"
+echo "    Network Mode:   Option $NET_OPT"
+echo "    Mouse Driver:   Option $MOUSE_OPT"
+echo "    ISA Driver:     Option $ISA_OPT"
+echo "    Hostname:       $HOST_NAME"
+echo "    Root Password:  $SET_ROOT_PW"
+echo "    Extra User:     ${NEW_USER:-none (root only)}"
+echo ""
+printf "  Type 'YES' to format $DISK and begin installation: "
+read CONFIRM
+if [ "$CONFIRM" != "YES" ]; then
+    echo ""
+    echo "  Installation aborted by user."
+    read -p "  Press Enter to exit..." _
+    exit 0
+fi
+
+echo ""
+echo "  [1/6] Partitioning $DISK..."
+umount "${DISK}"* 2>/dev/null
+swapoff "${DISK}"* 2>/dev/null
+dd if=/dev/zero of="$DISK" bs=512 count=1 >/dev/null 2>&1
+
+if [ "$USE_SWAP" = "yes" ]; then
+    printf "o\nn\np\n1\n\n+64M\nt\n82\nn\np\n2\n\n\na\n2\nw\n" | fdisk "$DISK" >/dev/null 2>&1
+    SWAP_PART="${DISK}1"
+    ROOT_PART="${DISK}2"
+else
+    printf "o\nn\np\n1\n\n\na\n1\nw\n" | fdisk "$DISK" >/dev/null 2>&1
+    SWAP_PART=""
+    ROOT_PART="${DISK}1"
+fi
+
+blockdev --rereadpt "$DISK" 2>/dev/null
+mdev -s 2>/dev/null
+sleep 2
+[ -n "$SWAP_PART" ] && mkswap "$SWAP_PART" >/dev/null 2>&1
+
+echo "  [2/6] Formatting $ROOT_PART (ext2)..."
+if command -v mkfs.ext2 >/dev/null 2>&1; then
+    mkfs.ext2 -F -L HAMSTER "$ROOT_PART" >/dev/null 2>&1
+elif command -v mke2fs >/dev/null 2>&1; then
+    mke2fs -F -L HAMSTER "$ROOT_PART" >/dev/null 2>&1
+else
+    echo "  [!] FATAL: Neither mkfs.ext2 nor mke2fs found!"
+    read -p "  Press Enter to exit..." _
+    exit 1
+fi
+
+if [ $? -ne 0 ]; then
+    echo "  [!] FATAL: Failed to format $ROOT_PART!"
+    read -p "  Press Enter to exit..." _
+    exit 1
+fi
+
+echo "  [3/6] Copying system files (this may take a moment)..."
+mkdir -p /mnt/target
+mount "$ROOT_PART" /mnt/target
+if [ $? -ne 0 ]; then
+    echo "  [!] FATAL: Failed to mount $ROOT_PART!"
+    read -p "  Press Enter to exit..." _
+    exit 1
+fi
+
+if [ "$SRC_OPT" = "2" ]; then
+    if [ ! -x /usr/local/bin/hamster-install-floppy-helper ]; then
+        echo "  [!] FATAL: Floppy helper (hamster-install-floppy-helper) not found!"
+        umount /mnt/target
+        read -p "  Press Enter to exit..." _
+        exit 1
+    fi
+    /usr/local/bin/hamster-install-floppy-helper /mnt/target
+else
+    for dir in bin etc home lib lib32 opt root sbin share usr var; do
+        [ -d "/$dir" ] && cp -a "/$dir" /mnt/target/
+    done
+fi
+
+mkdir -p /mnt/target/dev /mnt/target/proc /mnt/target/sys /mnt/target/tmp /mnt/target/run /mnt/target/boot /mnt/target/mnt /mnt/target/media
+chmod 1777 /mnt/target/tmp
+chmod 755 /mnt/target/usr/local/bin/hamster-* 2>/dev/null
+
+if [ -f /boot/bzImage ]; then
+    cp -f /boot/bzImage /mnt/target/boot/bzImage
+elif [ -f /mnt/cdrom/boot/bzImage ]; then
+    cp -f /mnt/cdrom/boot/bzImage /mnt/target/boot/bzImage
+fi
+
+echo "  [4/6] Applying hardware, network & system settings..."
+echo "$HOST_NAME" > /mnt/target/etc/hostname
+
+cat << FSTAB > /mnt/target/etc/fstab
+$ROOT_PART  /           ext2    defaults,noatime    0   1
+proc        /proc       proc    defaults            0   0
+sysfs       /sys        sysfs   defaults            0   0
+devpts      /dev/pts    devpts  gid=5,mode=620      0   0
+tmpfs       /tmp        tmpfs   defaults            0   0
+FSTAB
+
+if [ -n "$SWAP_PART" ]; then
+    echo "$SWAP_PART  none        swap    sw                  0   0" >> /mnt/target/etc/fstab
+fi
+
+rm -f /mnt/target/etc/init.d/S41dhcp-bg
+if [ "$NET_OPT" = "1" ]; then
+    cat << 'NETBG' > /mnt/target/etc/init.d/S41network-custom
+#!/bin/sh
+if [ "$1" = "start" ]; then
+    for iface in eth0 eth1; do
+        if [ -d "/sys/class/net/$iface" ]; then
+            ip link set "$iface" up 2>/dev/null
+            udhcpc -i "$iface" -b -q >/dev/null 2>&1 &
+        fi
+    done
+fi
+NETBG
+    chmod +x /mnt/target/etc/init.d/S41network-custom
+elif [ "$NET_OPT" = "2" ]; then
+    cat << NETSTAT > /mnt/target/etc/init.d/S41network-custom
+#!/bin/sh
+if [ "\$1" = "start" ]; then
+    ip link set "$NET_IFACE" up 2>/dev/null
+    ip addr add "$NET_IP" dev "$NET_IFACE" 2>/dev/null
+    ip route add default via "$NET_GW" 2>/dev/null
+    echo "nameserver $NET_DNS" > /etc/resolv.conf
+fi
+NETSTAT
+    chmod +x /mnt/target/etc/init.d/S41network-custom
+fi
+
+if [ "$ISA_OPT" = "2" ]; then
+    cat << 'ISADRV' > /mnt/target/etc/init.d/S15isa-drivers
+#!/bin/sh
+[ "$1" = "start" ] && modprobe ne io=0x300 2>/dev/null
+ISADRV
+    chmod +x /mnt/target/etc/init.d/S15isa-drivers
+elif [ "$ISA_OPT" = "3" ]; then
+    cat << 'ISADRV' > /mnt/target/etc/init.d/S15isa-drivers
+#!/bin/sh
+[ "$1" = "start" ] && modprobe 3c509 2>/dev/null
+ISADRV
+    chmod +x /mnt/target/etc/init.d/S15isa-drivers
+fi
+
+if [ "$MOUSE_OPT" = "2" ]; then
+    sed -i 's|gpm -m /dev/input/mice -t imps2|gpm -m /dev/ttyS0 -t ms|g' /mnt/target/usr/sbin/hamster-login 2>/dev/null
+elif [ "$MOUSE_OPT" = "3" ]; then
+    sed -i 's|gpm -m /dev/input/mice -t imps2|gpm -m /dev/ttyS1 -t ms|g' /mnt/target/usr/sbin/hamster-login 2>/dev/null
+fi
+
+echo "  [5/6] Configuring user accounts..."
+if [ "$SET_ROOT_PW" = "yes" ]; then
+    echo ""
+    echo "  Enter new password for 'root':"
+    chroot /mnt/target /usr/bin/passwd root
+fi
+
+if [ -n "$NEW_USER" ]; then
+    echo ""
+    echo "  Setting password for user '$NEW_USER':"
+    chroot /mnt/target /usr/sbin/adduser -s /bin/sh "$NEW_USER"
+    chroot /mnt/target /usr/sbin/addgroup "$NEW_USER" tty 2>/dev/null
+    chroot /mnt/target /usr/sbin/addgroup "$NEW_USER" input 2>/dev/null
+    mkdir -p "/mnt/target/home/$NEW_USER"
+    cp -f /mnt/target/etc/skel/.twinrc "/mnt/target/home/$NEW_USER/.twinrc" 2>/dev/null
+    chroot /mnt/target chown -R "$NEW_USER:$NEW_USER" "/home/$NEW_USER"
+fi
+
+echo "  [6/6] Installing bootloader on $DISK..."
+if command -v grub-install >/dev/null 2>&1; then
+    grub-install --target=i386-pc --boot-directory=/mnt/target/boot "$DISK" >/dev/null 2>&1
+    mkdir -p /mnt/target/boot/grub
+    cat << GRUBCFG > /mnt/target/boot/grub/grub.cfg
+set timeout=3
+set default=0
+menuentry "Hamster Linux 1.0 ($HOST_NAME)" {
+linux /boot/bzImage root=$ROOT_PART rw quiet loglevel=1
+}
+GRUBCFG
+elif command -v extlinux >/dev/null 2>&1; then
+    mkdir -p /mnt/target/boot/extlinux
+    extlinux --install /mnt/target/boot/extlinux >/dev/null 2>&1
+    [ -f /usr/share/syslinux/mbr.bin ] && dd if=/usr/share/syslinux/mbr.bin of="$DISK" bs=440 count=1 >/dev/null 2>&1
+    cat << EXTCFG > /mnt/target/boot/extlinux/extlinux.conf
+DEFAULT hamster
+TIMEOUT 30
+PROMPT 0
+LABEL hamster
+KERNEL /boot/bzImage
+APPEND root=$ROOT_PART rw quiet loglevel=1
+EXTCFG
+else
+    echo "  [!] Warning: No bootloader utility (grub-install / extlinux) found!"
+fi
+
+touch /mnt/target/etc/.installed
+sync
+umount /mnt/target
+
+draw_header "Complete!" "Hamster Linux 1.0 Installation Finished"
+cat << 'TXT'
+  Congratulations! Hamster Linux 1.0 has been successfully installed
+  on your hard disk.
+
+  Next steps:
+    1. Remove the installation CD / USB / Floppy media.
+    2. Reboot your computer to boot directly from the hard drive.
+TXT
+draw_footer "Press [ENTER] to return to desktop..."
+read _

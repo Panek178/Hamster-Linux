@@ -1,0 +1,8 @@
+*.o
+*.img
+*.iso
+*.iso9660
+*.tar.gz
+output/
+dl/
+rootfs-overlay/usr/sbin/hamster-login

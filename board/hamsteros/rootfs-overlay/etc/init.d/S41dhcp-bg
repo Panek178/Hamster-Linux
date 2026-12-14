@@ -1,0 +1,14 @@
+#!/bin/sh
+case "$1" in
+  start)
+    for iface in eth0 eth1; do
+        if [ -d "/sys/class/net/$iface" ]; then
+            ip link set "$iface" up 2>/dev/null
+            udhcpc -i "$iface" -b -q -p "/var/run/udhcpc.$iface.pid" >/dev/null 2>&1 &
+        fi
+    done
+    ;;
+  stop)
+    killall udhcpc 2>/dev/null
+    ;;
+esac

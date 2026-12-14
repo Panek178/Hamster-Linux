@@ -1,0 +1,68 @@
+# Hamster-Linux
+
+<img width="718" height="397" alt="Zrzut ekranu_20261210_193324" src="https://github.com/user-attachments/assets/2c952469-b166-4689-9fd1-301fa5110042" />
+
+Hamster Linux is an ultra-lightweight Linux distribution built with Buildroot, designed specifically for vintage and low-end x86 computers (i486, Pentium, K6, Athlon, and i686).
+The goal of this project is to provide a fast, usable, and nostalgic text-mode graphical environment on hardware from the 1990s and early 2000s, complete with a custom TUI login screen, window manager, networking support, and an interactive hard drive installer that works from both CD-ROM and 1.44 MB floppy disks.
+
+[!CAUTION] This is an first release of Hamster Linux - expect rough edges, missing features, and potential bugs.
+
+# MINIMAL SYSTEM REQUIREMENTS
+
+• CPU: At least Intel i486SX or higher<br>
+• RAM: 16 MB (Live CD, floppy installer and installed system; a swap partition is recommended)<br>
+• Storage: 50 MB free hard disk space (approx. 32 MB installed)<br>
+• Boot media: Bootable CD-ROM drive or 1.44 MB 3.5" Floppy Drive<br>
+• Peripheals: VGA-compatible graphics card, PS/2, or Serial COM1/COM2 mouse
+
+Note: Hamster Linux does not support USB
+
+<img width="704" height="382" alt="Zrzut ekranu_20261210_193459" src="https://github.com/user-attachments/assets/8b0fa029-b91e-4fe6-9285-bb261f8d451a" />
+Hamster Linux login screen
+
+<img width="712" height="396" alt="Zrzut ekranu_20261210_165414" src="https://github.com/user-attachments/assets/044bb313-e955-4656-a1dc-d0290be19165" />
+Hamster Linux desktop with nano and htop opened
+
+
+# INCLUDED PACKAGES & FEATURES
+
+• Desktop & Window Manager:
+	• Twin – Text-mode windowing environment with full mouse support, overlapping windows, and a custom Hamster Linux application menu.<br>
+	• GPM – Console and desktop mouse server supporting PS/2 and legacy Serial mice.
+	
+• System Utilities & Applications:
+	• Midnight Commander (mc) – Dual-pane visual file manager.<br>
+	• GNU Nano (nano) – Simple and lightweight text editor.<br>
+	• Lynx (lynx) – Text-based web browser.<br>
+	• htop – Interactive process viewer and system monitor.<br>
+	• Neofetch – System information display tool.
+	
+• Core System & Installer:
+	• Custom TUI Login Manager (hamster-login) – Built-in login screen with multi-user support (root and standard user accounts).<br>
+	• Step-by-Step Setup Wizard (hamster-install) – Guided TUI installer featuring automatic ext2 + swap partitioning, network setup (DHCP / Static IP / Offline),<br>
+	legacy ISA driver selection (NE2000, 3Com 3C509), user creation, and EXTLINUX / GRUB2 bootloader installation.
+	• Multi-Floppy Support – Bootable 1.44 MB floppy set using a lightweight kexec trampoline loader (no DOS required).
+
+
+# DOWNLOAD & QUICK START
+
+Pre-built images are available in the Releases section:
+
+• hamster-linux-1.0-i486.iso – Bootable Live CD image with automatic installer.<br>
+• hamster-linux-1.0-floppies.zip – 1.44 MB floppy disk image set for machines without a CD-ROM drive.
+
+Running in QEMU (Example)
+
+```bash
+qemu-img create -f raw disk.img 512M
+qemu-system-i386 -cpu 486 -m 96 -cdrom hamster-linux-1.0-i486.iso -hda disk.img
+```
+
+
+# LICENSE
+
+This project is licensed under the GNU General Public License v2.0 (GPL-2.0) – see the LICENSE file for details.
+
+# AI
+
+Yes, AI ware helping me during this project especially with installer and optimalization. Tho it's not "AI slop" it works, it's using low ammount of RAM. You can chceck it! 

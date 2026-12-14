@@ -1,0 +1,16 @@
+linux|Linux console:\
+	:am:bs:eo:mi:ms:ut:xn:xo:\
+	:Co#8:it#8:pa#64:\
+	:al=\E[L:AL=\E[%dL:bl=^G:cd=\E[J:ce=\E[K:cl=\E[H\E[J:\
+	:cm=\E[%i%d;%dH:cr=^M:cs=\E[%i%d;%dr:ct=\E[3g:dc=\E[P:\
+	:DC=\E[%dP:dl=\E[M:DL=\E[%dM:do=^J:ei=\E[4l:ho=\E[H:\
+	:ic=\E[@:IC=\E[%d@:im=\E[4h:kb=\177:kd=\E[B:kh=\E[1~:\
+	:kl=\E[D:kr=\E[C:ku=\E[A:le=^H:mb=\E[5m:md=\E[1m:\
+	:me=\E[0m:mr=\E[7m:nd=\E[C:nw=^M^J:rc=\E8:sc=\E7:\
+	:se=\E[27m:sf=^J:so=\E[7m:sr=\EM:ta=^I:ue=\E[24m:\
+	:up=\E[A:us=\E[4m:vb=\E[?5h\E[?5l:ve=\E[?25h:\
+	:vi=\E[?25l:vs=\E[?25h:
+xterm|X11 terminal emulator:\
+	:tc=linux:
+vt100|DEC VT100:\
+	:tc=linux:

@@ -1,0 +1,22 @@
+From: Hamster Linux
+Subject: [PATCH] i386: allow initrd below 16 MiB
+
+kexec-tools puts the initrd at or above 16 MiB (INITRD_BASE). On machines
+with 16 MB of RAM there is no memory there, so "kexec -l" fails with
+"locate_hole failed". Start the search at 1 MiB instead; the initrd is still
+placed as high as possible and never overlaps the kernel segment.
+
+---
+diff --git a/kexec/arch/i386/x86-linux-setup.h b/kexec/arch/i386/x86-linux-setup.h
+index b5e1ad5..846c1b9 100644
+--- a/kexec/arch/i386/x86-linux-setup.h
++++ b/kexec/arch/i386/x86-linux-setup.h
+@@ -28,7 +28,7 @@ int get_bootparam(void *buf, off_t offset, size_t size);
+ 
+ #define SETUP_BASE    0x90000
+ #define KERN32_BASE  0x100000 /* 1MB */
+-#define INITRD_BASE 0x1000000 /* 16MB */
++#define INITRD_BASE 0x100000 /* 1MB: allow initrd below 16 MiB on small-RAM machines */
+ 
+ /* command line parameter may be appended by purgatory */
+ #define PURGATORY_CMDLINE_SIZE 64

@@ -1,0 +1,50 @@
+#!/bin/sh
+clear
+echo "=================================================="
+echo "       HAMSTER LINUX 1.0 - NETWORK SETUP          "
+echo "=================================================="
+echo ""
+echo "Active interfaces:"
+ip -brief addr 2>/dev/null || ifconfig -a
+echo ""
+echo "Options:"
+echo "  1) Auto-configure via DHCP (eth0)"
+echo "  2) Set Static IP address"
+echo "  3) Load legacy ISA NE2000 driver (io=0x300)"
+echo "  4) Test connection (ping 1.1.1.1)"
+echo "  0) Exit"
+echo ""
+printf "Select option [0-4]: "
+read OPT
+
+case "$OPT" in
+    1)
+        ip link set eth0 up 2>/dev/null
+        udhcpc -i eth0 -n -q
+        ;;
+    2)
+        printf "Interface (e.g. eth0): "
+        read IFACE
+        printf "IP Address (e.g. 192.168.1.50/24): "
+        read IPADDR
+        printf "Gateway (e.g. 192.168.1.1): "
+        read GW
+        printf "DNS Server (e.g. 1.1.1.1): "
+        read DNS
+        ip link set "$IFACE" up
+        ip addr flush dev "$IFACE"
+        ip addr add "$IPADDR" dev "$IFACE"
+        ip route add default via "$GW"
+        echo "nameserver $DNS" > /etc/resolv.conf
+        echo "Static IP configured."
+        ;;
+    3)
+        modprobe ne io=0x300 2>/dev/null && echo "NE2000 loaded!" || echo "Driver built-in or card not found at 0x300."
+        ;;
+    4)
+        ping -c 4 1.1.1.1
+        ;;
+esac
+
+echo ""
+read -p "Press Enter to close..." _
