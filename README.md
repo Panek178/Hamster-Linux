@@ -48,14 +48,14 @@ Hamster Linux desktop with nano and htop opened
 
 Pre-built images are available in the Releases section:
 
-• hamster-linux-1.0-i486.iso – Bootable Live CD image with automatic installer.<br>
-• hamster-linux-1.0-floppies.zip – 1.44 MB floppy disk image set for machines without a CD-ROM drive.
+• hamster-linux-2.0-i486.iso – Bootable Live CD image with automatic installer.<br>
+• hamster-linux-2.0-floppies.zip – 1.44 MB floppy disk image set for machines without a CD-ROM drive.
 
 Running in QEMU (Example)
 
 ```bash
 qemu-img create -f raw disk.img 512M
-qemu-system-i386 -cpu 486 -m 96 -cdrom hamster-linux-1.0-i486.iso -hda disk.img
+qemu-system-i386 -cpu 486 -m 96 -cdrom hamster-linux-2.0-i486.iso -hda disk.img
 ```
 
 
