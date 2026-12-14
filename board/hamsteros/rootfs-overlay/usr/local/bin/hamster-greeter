@@ -9,7 +9,7 @@
 CONF=/etc/hamster/login.conf
 cget() { _v=$(sed -n "s/^$1=//p" "$CONF" 2>/dev/null | tail -n 1); grep -q "^$1=" "$CONF" 2>/dev/null && echo "$_v" || echo "$2"; }
 
-TITLE=$(cget TITLE "HAMSTER LINUX 1.1 (i486)")
+TITLE=$(cget TITLE "HAMSTER LINUX 2.0")
 HINT=$(cget HINT "Default login: root (no password)")
 # domyslna podpowiedz nie klamie, gdy root ma juz haslo
 case "$HINT" in

@@ -50,7 +50,7 @@ if [ -n "$HAMSTER_INTERACTIVE" ] && [ -z "$TWDISPLAY" ] && [ "$(tty)" = "/dev/tt
     if [ -f /tmp/.textmode ]; then
         rm -f /tmp/.textmode
         clear
-        echo "Hamster Linux 1.1 - Text Mode Shell ($USER)"
+        echo "Hamster Linux 2.0 - Text Mode Shell ($USER)"
         echo "Type 'twin' to start desktop or 'exit' to return to login screen."
         # 'twin' bez opcji: zawsze z UTF-8 (patrz wyzej)
         twin() { if [ $# -eq 0 ]; then command twin -hw=tty,utf8; else command twin "$@"; fi; }

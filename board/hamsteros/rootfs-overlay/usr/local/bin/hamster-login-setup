@@ -9,7 +9,7 @@
 . /usr/local/lib/hamster/palette.sh
 
 CONF=/etc/hamster/login.conf
-DEF_TITLE="HAMSTER LINUX 1.1 (i486)"
+DEF_TITLE="HAMSTER LINUX 2.0"
 DEF_HINT="Default login: root (no password)"
 
 cget() { _v=$(sed -n "s/^$1=//p" "$CONF" 2>/dev/null | tail -n 1); grep -q "^$1=" "$CONF" 2>/dev/null && echo "$_v" || echo "$2"; }

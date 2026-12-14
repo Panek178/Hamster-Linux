@@ -31,7 +31,7 @@ rm -rf usr/share/gettext usr/share/icons usr/share/applications usr/share/pixmap
 # Uslugi, ktore na tak malym systemie tylko zajmuja pamiec (syslogd, klogd, crond)
 rm -f etc/init.d/S01syslogd etc/init.d/S02klogd etc/init.d/S50crond
 
-# --- Hamster Linux 1.1: system --------------------------------------------------
+# --- Hamster Linux 2.0: system --------------------------------------------------
 # Wersja systemu (Buildroot generuje usr/lib/os-release z wlasnymi danymi)
 cp -f etc/os-release usr/lib/os-release
 

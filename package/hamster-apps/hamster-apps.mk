@@ -4,7 +4,7 @@
 #
 ################################################################################
 
-HAMSTER_APPS_VERSION = 1.1
+HAMSTER_APPS_VERSION = 2.0
 HAMSTER_APPS_SITE = $(BR2_EXTERNAL_HAMSTEROS_PATH)/package/hamster-apps/src
 HAMSTER_APPS_SITE_METHOD = local
 HAMSTER_APPS_LICENSE = GPL-2.0

@@ -36,7 +36,7 @@ int main(void) {
     if (pk) { fprintf(pk, "1\n"); fclose(pk); }
 
     printf("\033[2J\033[H==========================================================\n");
-    printf("   HAMSTER LINUX 1.1 - FLOPPY BOOT LOADER (NO-DOS MODE)   \n");
+    printf("   HAMSTER LINUX 2.0 - FLOPPY BOOT LOADER    \n");
     printf("==========================================================\n\n");
     fflush(stdout);
 

@@ -5,7 +5,128 @@
 Hamster Linux is an ultra-lightweight Linux distribution built with Buildroot, designed specifically for vintage and low-end x86 computers (i486, Pentium, K6, Athlon, and i686).
 The goal of this project is to provide a fast, usable, and nostalgic text-mode graphical environment on hardware from the 1990s and early 2000s, complete with a custom TUI login screen, window manager, networking support, and an interactive hard drive installer that works from both CD-ROM and 1.44 MB floppy disks.
 
-[!CAUTION] This is an early release of Hamster Linux (1.1) - expect rough edges, missing features, and potential bugs.
+[!CAUTION] This is an early release of Hamster Linux (2.0) - expect rough edges, missing features, and potential bugs.
+
+# CHANGELOG
+
+## New features
+
+### Login screen
+- New login screen with **user buttons**. Each button shows a profile picture (hamster, cat or owl in a chosen color); selecting an account opens a password field that shows stars.
+- **Other user…**, **Restart** and **Shut down** buttons (restart and shut down ask for confirmation).
+- Works with **mouse and keyboard**. On the plain console, clicks are passed on by a small helper program, `hamster-gpm-report`.
+- A locked account (no password set) shows a clear message instead of *"Wrong password"*.
+- The *"Default login: root (no password)"* hint disappears once root has a password.
+- Customizable in **Personalize → Login screen** (root only):
+  - **Themes:** Classic blue, Night, Forest, Hamsters, Red bricks, Purple grid, Sunset, Hamster meadow
+  - **Background:** solid color, a pattern (with background and font color) or a picture (`.bmp`, `.hpf`, `.hvf`, `.mp4`) with a position option
+  - Title, hint, and panel / title / text / hint colors
+  - **Classic** style: the previous login screen where you type your user name
+
+### Desktop
+- **Right-click desktop menu:**
+  - Open Terminal Here, Open Files (mc) Here
+  - New Folder, New Text File
+  - Cut, Copy, Paste
+  - Change Location, Personalize, Display Settings
+- **Personalize:**
+  - Wallpaper: color, pattern, pattern font color, or a **picture from a file** (fit / fill / center / tile); changes show immediately
+  - Windows: title bar buttons, shadows, colors
+  - Menus: auto-hiding menu bar, desktop menu position
+  - Interface colors: selection, menu background, shortcut letters, frames, window titles, window buttons
+  - Profile picture, welcome window, restore defaults
+- **Display Settings:**
+  - Resolution: 80×25, 28, 30, 34, 50 or 60 rows
+  - Refresh rate: 60 or 70 Hz (on systems installed to disk)
+  - Color palettes: vga, soft, gray, green, amber, contrast
+- Media, Draw and Film Maker windows open full screen at every resolution.
+
+### Media, Draw and Film Maker
+
+| App | Command | What it does |
+|---|---|---|
+| **Media** | `media` | Shows `.bmp` and `.mp4` (H.264, MPEG-4) as colored squares, plays `.hvf` films and shows `.hpf` pictures |
+| **Draw** | `draw` | Draw `.hpf` and `.bmp` pictures with the mouse or keyboard |
+| **Film Maker** | `hfm` | Make stop-motion films frame by frame, save as `.hvf` or `.mp4` |
+
+**Media**
+- 16 colors, each character cell is two pixels
+- Pictures too big for the screen are scaled down to fit, keeping their proportions
+- Film playback with pause, seeking and skipping of late frames
+- Selectable dithering and a fit-to-window option
+- Checks free memory before opening a film and refuses it instead of hanging the system on 16 MB RAM
+
+**Draw**
+- Tools: pen, line, box, filled box, fill, text (all 256 characters), color picker
+- Undo
+- Mouse (two colors) and keyboard support
+
+**Film Maker**
+- Add, copy, delete and reorder frames, and set each frame's time
+- The previous frame shows faintly while you draw
+- Saves to `.hvf` and `.mp4`, and can import frames from `.mp4`
+
+**New Hamster formats**
+- **`.hpf`** (Hamster Photo Format): a picture made of colored squares and letters
+- **`.hvf`** (Hamster Video Format): a film made of such frames; each frame after the first stores only what changed
+
+**Also**
+- Sample files in `~/Samples`, format description in `FORMATS.txt`
+- Midnight Commander opens these files in Media (**Enter**) and in Draw or Film Maker (**F4**)
+- Media also works outside the desktop, in text mode (UTF-8 on the plain console)
+
+### Other
+- Lynx has a local start page and certificates for https sites.
+- Shutting down shows a clear message. The kernel has no APM/ACPI, so it cannot switch the power off by itself.
+
+## Fixes
+
+**Desktop**
+- twin always starts in **UTF-8** mode. Before, it could fall back to ASCII and show `#`, `"` and `_` instead of squares (wallpapers, Media, window frames).
+- The keyboard buffer is cleared before the desktop starts.
+
+**Mouse**
+- After changing the resolution, the pointer is no longer stuck in the area of the old resolution.
+- The mouse device chosen in the installer is stored in `/etc/hamster-mouse.conf` instead of being written into the login program.
+
+**Login and session**
+- Every logout now returns to the user buttons screen (before, every other logout showed the old login screen).
+- If the desktop fails to start, the system drops to text mode instead of logging the user out.
+- Lynx no longer quits immediately on start.
+
+**Installer**
+- New partition layout: FAT boot partition with SYSLINUX and the kernel, optional swap, ext2 root
+- Checks the disk size and stops with a clear message if any step fails
+- Runs from the floppy set without asking for the installation source
+- Adds new users to the `tty` and `input` groups correctly
+- `/boot` is mounted from `fstab`; fixed `devpts`, `/dev/shm` and `/run` entries
+- The summary shows option names instead of numbers
+
+**Floppy set**
+- The kernel is started with `kexec --real-mode`
+- The installer initrd has all busybox applets, the boot partition image and XZ compression
+- System floppies check that they are inserted in the right order (`DISK.NUM` file)
+- Better mount retries and detection of damaged or wrong floppies
+
+**Other**
+- twin scripts no longer need bash
+- Version **2.0** in `os-release`, the installer, neofetch and the login screen
+
+## For builders
+
+- New Buildroot package **`package/hamster-apps`**: Media, Draw, Film Maker, `hamster-setbg` and `hamster-gpm-report`. MP4 support comes from a minimal FFmpeg build (H.264 and MPEG-4 only).
+- `hamster-login.c` reads its title and hint from `/etc/hamster/login.conf` instead of patching the compiled binary.
+- New `make-bootpart.sh` builds the installer's boot partition image. The build machine needs `syslinux`, `mtools` and `dosfstools`.
+- The defconfig adds `BR2_PACKAGE_HAMSTER_APPS`, `BR2_PACKAGE_CA_CERTIFICATES` and a minimal FFmpeg configuration.
+- The set has one more system floppy (**floppy2–floppy9**), mostly because of the FFmpeg libraries.
+
+## Known limitations
+
+- No USB support (unchanged).
+- In text mode the background can only use 8 colors, and the mouse in twin only reports clicks, so there is no dragging.
+- With 16 MB RAM, films up to about 320×240 work best.
+
+
 
 # MINIMAL SYSTEM REQUIREMENTS
 
@@ -37,7 +158,7 @@ Hamster Linux desktop with nano and htop opened
 	• htop – Interactive process viewer and system monitor.<br>
 	• Neofetch – System information display tool.
 	
-• Hamster Linux 1.1 additions:
+• Hamster Linux 2.0 additions:
 	• Login screen with user buttons (profile picture, password field, Restart / Shut down) and a classic mode; themes, patterns or a picture as its background (Personalize > Login screen).<br>
 	• Desktop right-click menu: new folder/file, cut/copy/paste, terminal here, Personalize, Display Settings.<br>
 	• Personalize: wallpaper color, pattern, font color or a picture; window buttons, shadows, menu position, interface colors.<br>

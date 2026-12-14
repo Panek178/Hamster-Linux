@@ -21,7 +21,7 @@
 #ifndef LOGIN_CONF
 #define LOGIN_CONF "/etc/hamster/login.conf"
 #endif
-#define DEF_TITLE "HAMSTER LINUX 1.1 (i486)"
+#define DEF_TITLE "HAMSTER LINUX 2.0"
 #define DEF_HINT "Default login: root (no password)"
 
 /* ostatnia wartosc KLUCZ= z login.conf; 1 = znaleziono (takze pusta) */
